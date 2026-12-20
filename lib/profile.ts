@@ -38,6 +38,8 @@ export interface UnlockedRef {
 export interface Profile {
   player: PlayerSummary;
   isPrivate: boolean;
+  /** Juegos que tiene en su cuenta (con o sin logros). */
+  ownedCount: number;
   games: GameSummary[];
   totals: {
     unlocked: number;
@@ -79,6 +81,7 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   const empty: Profile = {
     player,
     isPrivate: true,
+    ownedCount: 0,
     games: [],
     totals: { unlocked: 0, achievements: 0, completed: 0, started: 0, xp: 0, avgRarity: null, byTier },
     level: levelFromXp(0),
@@ -90,9 +93,12 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   const owned = await getOwnedGames(steamid);
   if (owned.length === 0) return empty;
 
+  // Si el jugador oculta su tiempo de juego, Steam devuelve 0 horas en todos los juegos:
+  // en ese caso no se puede filtrar por horas y se analizan todos los juegos con logros.
+  const playtimeVisible = owned.some((g) => g.playtime_forever > 0);
   const candidates = owned
-    .filter((g) => g.playtime_forever > 0 && g.has_community_visible_stats !== false)
-    .sort((a, b) => b.playtime_forever - a.playtime_forever);
+    .filter((g) => g.has_community_visible_stats !== false && (!playtimeVisible || g.playtime_forever > 0))
+    .sort((a, b) => b.playtime_forever - a.playtime_forever || (b.rtime_last_played ?? 0) - (a.rtime_last_played ?? 0));
   const truncated = candidates.length > MAX_GAMES;
   const analysed = candidates.slice(0, MAX_GAMES);
 
@@ -143,6 +149,7 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   return {
     player,
     isPrivate: false,
+    ownedCount: owned.length,
     games,
     totals: {
       unlocked: unlocked.length,

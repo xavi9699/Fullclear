@@ -3,6 +3,7 @@ import { getSessionSteamId } from "@/lib/session";
 import { getProfile } from "@/lib/profile";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
+import { EmptyNotice } from "@/components/EmptyNotice";
 
 export const metadata = { title: "Biblioteca" };
 export const maxDuration = 60;
@@ -19,7 +20,13 @@ export default async function Biblioteca() {
         <h1 style={{ fontSize: 34 }}>Biblioteca</h1>
         <span className="muted" style={{ fontSize: 14 }}>{profile.games.length} juegos con logros</span>
       </div>
-      {profile.isPrivate ? <PrivateNotice name={profile.player.personaname} /> : <LibraryGrid games={profile.games} />}
+      {profile.isPrivate ? (
+        <PrivateNotice name={profile.player.personaname} />
+      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+        <EmptyNotice owned={profile.ownedCount} />
+      ) : (
+        <LibraryGrid games={profile.games} />
+      )}
     </main>
   );
 }

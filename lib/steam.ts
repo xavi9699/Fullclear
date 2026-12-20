@@ -78,12 +78,35 @@ async function steamGet<T>(path: string, params: Record<string, string>, revalid
   const url = new URL(API + path);
   url.searchParams.set("key", process.env.STEAM_API_KEY ?? "");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  // Steam a veces responde 429 (demasiadas peticiones) o 5xx: se reintenta un par de veces.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, { next: { revalidate } });
+      if (res.ok) return (await res.json()) as T;
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch {
+      // error de red: se reintenta
+    }
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+  }
+  return null;
+}
+
+/** Llamada sin caché que devuelve el código HTTP, para la página de diagnóstico. */
+export async function steamStatus(path: string, params: Record<string, string>): Promise<{ status: number; body: unknown }> {
+  const url = new URL(API + path);
+  url.searchParams.set("key", process.env.STEAM_API_KEY ?? "");
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   try {
-    const res = await fetch(url, { next: { revalidate } });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
-  } catch {
-    return null;
+    const res = await fetch(url, { cache: "no-store" });
+    const text = await res.text();
+    let body: unknown = text.slice(0, 300);
+    try {
+      body = JSON.parse(text);
+    } catch {}
+    return { status: res.status, body };
+  } catch (e) {
+    return { status: 0, body: String(e) };
   }
 }
 

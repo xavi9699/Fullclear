@@ -4,6 +4,7 @@ import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
 import { AchIcon, Cover, LevelCard, TierChip, Track } from "@/components/ui";
 import { PrivateNotice } from "@/components/PrivateNotice";
+import { EmptyNotice } from "@/components/EmptyNotice";
 import { ago, num, pct1 } from "@/lib/format";
 
 export const metadata = { title: "Inicio" };
@@ -49,6 +50,8 @@ export default async function Inicio() {
 
       {profile.isPrivate ? (
         <PrivateNotice name={player.personaname} />
+      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+        <EmptyNotice owned={profile.ownedCount} />
       ) : (
         <>
           <section className="stats" aria-label="Estadísticas">

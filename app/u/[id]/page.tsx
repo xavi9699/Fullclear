@@ -9,6 +9,7 @@ import { num, pct1 } from "@/lib/format";
 import { AchIcon, TierChip } from "@/components/ui";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
+import { EmptyNotice } from "@/components/EmptyNotice";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -68,6 +69,8 @@ export default async function Perfil({ params }: Props) {
       <main className="page container">
         {profile.isPrivate ? (
           <PrivateNotice name={player.personaname} />
+      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+        <EmptyNotice owned={profile.ownedCount} />
         ) : (
           <>
             <section className="stats" aria-label="Estadísticas">
