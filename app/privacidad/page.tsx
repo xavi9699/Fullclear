@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacidad y aviso legal" };
 
-// Datos del responsable. Sustituir por los reales antes de abrir la web al público.
-const RESPONSABLE = "[Nombre y apellidos del responsable]";
-const CONTACTO = "[correo de contacto]";
+// Datos del responsable.
+const RESPONSABLE = "Xavier Broncano Alcaraz";
+const CONTACTO = "xavierbvalladolid@gmail.com";
 const ACTUALIZADO = "20 de diciembre de 2026";
 
 export default function Privacidad() {
@@ -20,7 +20,7 @@ export default function Privacidad() {
 
         <h2>Quién es el responsable</h2>
         <p>
-          El responsable de FullClear y del tratamiento de los datos es {RESPONSABLE}. Puedes escribir a {CONTACTO} para
+          El responsable de FullClear y del tratamiento de los datos es {RESPONSABLE}. Puedes escribir a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> para
           cualquier consulta sobre privacidad o sobre la web.
         </p>
 
@@ -83,7 +83,7 @@ export default function Privacidad() {
         <h2>Tus derechos</h2>
         <p>
           Puedes pedir acceso, rectificación, supresión, oposición, limitación o portabilidad de tus datos escribiendo a{" "}
-          {CONTACTO}. Si crees que no hemos atendido bien tu petición, puedes reclamar ante la{" "}
+          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>. Si crees que no hemos atendido bien tu petición, puedes reclamar ante la{" "}
           <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">Agencia Española de Protección de Datos</a>.
         </p>
 
