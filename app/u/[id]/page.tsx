@@ -89,7 +89,7 @@ export default async function Perfil({ params }: Props) {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 16 }}>
                   {featured.map((a) => (
-                    <Link key={a.appid + a.apiname} href={`/juego/${a.appid}?u=${id}`} className="card" style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10, padding: "20px 14px" }}>
+                    <Link key={a.appid + a.apiname} href={`/juego/${a.appid}?u=${id}`} className="card lift" style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 10, padding: "20px 14px" }}>
                       <AchIcon src={a.icon} percent={a.percent} size={64} />
                       <span className="strong" style={{ fontSize: 14 }}>{a.name}</span>
                       <span className="muted" style={{ fontSize: 12 }}>{a.gameName} · {pct1(a.percent)}</span>

@@ -73,7 +73,7 @@ export function LibraryGrid({ games, linkSuffix = "" }: { games: GameSummary[]; 
         <div className="games">
           {list.map((g) => (
             <Link key={g.appid} href={`/juego/${g.appid}${linkSuffix}`} className={`card game-card${g.completed ? " done" : ""}`}>
-              <Cover appid={g.appid} name={g.name} />
+              <Cover appid={g.appid} name={g.name} done={g.completed} />
               <div className="game-body" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Ring pct={g.pct} done={g.completed} />
                 <span style={{ flex: 1, minWidth: 0 }}>

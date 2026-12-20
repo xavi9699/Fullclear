@@ -68,7 +68,7 @@ export default async function Juego(props: Props) {
       </p>
 
       <section className="card" style={{ padding: 0, overflow: "hidden", display: "flex", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 360px", minWidth: 0 }}><Cover appid={id} name={name} /></div>
+        <div style={{ flex: "1 1 360px", minWidth: 0 }}><Cover appid={id} name={name} done={done} /></div>
         <div style={{ flex: "2 1 480px", padding: 28, display: "flex", flexDirection: "column", gap: 16, justifyContent: "center" }}>
           <div>
             <h1 style={{ fontSize: 36 }}>{name}</h1>
