@@ -15,3 +15,16 @@ export async function sincronizarJuego(appid: number): Promise<{ ok: boolean }> 
   updateTag(tags.owned(me));
   return { ok: true };
 }
+
+/**
+ * «Ya lo he puesto público»: borra todas las copias guardadas del jugador (perfil, lista de juegos y logros)
+ * para que la página vuelva a leerlo todo de Steam.
+ */
+export async function comprobarPerfil(): Promise<{ ok: boolean }> {
+  const me = await getSessionSteamId();
+  if (!me) return { ok: false };
+  updateTag(tags.player(me));
+  updateTag(tags.owned(me));
+  updateTag(tags.allGames(me));
+  return { ok: true };
+}

@@ -25,9 +25,9 @@ export default async function Biblioteca() {
         <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
       )}
       {profile.isPrivate ? (
-        <PrivateNotice name={profile.player.personaname} />
+        <PrivateNotice name={profile.player.personaname} own={true} />
       ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
-        <EmptyNotice owned={profile.ownedCount} />
+        <EmptyNotice owned={profile.ownedCount} own={true} />
       ) : (
         <LibraryGrid games={profile.games} />
       )}

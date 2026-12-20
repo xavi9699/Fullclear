@@ -88,6 +88,8 @@ interface GetOptions {
   tags?: string[];
   /** Si es imprescindible para la página: cuando Steam no responde, lanza SteamUnavailableError. */
   critical?: boolean;
+  /** Pedir a Steam sin usar ni guardar copia. */
+  noStore?: boolean;
 }
 
 /** Tiempo máximo de espera de cada consulta a Steam. */
@@ -101,7 +103,7 @@ async function steamGet<T>(path: string, params: Record<string, string>, opts: G
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(url, {
-        next: { revalidate: opts.revalidate, tags: opts.tags },
+        ...(opts.noStore ? { cache: "no-store" as const } : { next: { revalidate: opts.revalidate, tags: opts.tags } }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       if (res.ok) return (await res.json()) as T;
@@ -117,8 +119,11 @@ async function steamGet<T>(path: string, params: Record<string, string>, opts: G
 
 /** Etiquetas de caché de un jugador. */
 export const tags = {
+  player: (steamid: string) => `player:${steamid}`,
   owned: (steamid: string) => `owned:${steamid}`,
   game: (steamid: string, appid: number) => `pa:${steamid}:${appid}`,
+  /** Todos los juegos de un jugador a la vez. */
+  allGames: (steamid: string) => `pa:${steamid}`,
 };
 
 /** Llamada sin caché que devuelve el código HTTP, para la página de diagnóstico. */
@@ -170,22 +175,30 @@ export async function resolveSteamId(input: string): Promise<string | null> {
 
 export async function getPlayer(steamid: string): Promise<PlayerSummary | null> {
   if (isDemo()) return steamid === DEMO_STEAMID ? DEMO_PLAYER : null;
-  const data = await steamGet<{ response: { players: PlayerSummary[] } }>(
-    "/ISteamUser/GetPlayerSummaries/v2/",
-    { steamids: steamid },
-    { revalidate: CACHE.player, critical: true },
-  );
-  return data?.response?.players?.[0] ?? null;
+  const ask = (noStore: boolean) =>
+    steamGet<{ response: { players: PlayerSummary[] } }>(
+      "/ISteamUser/GetPlayerSummaries/v2/",
+      { steamids: steamid },
+      { revalidate: CACHE.player, tags: [tags.player(steamid)], critical: true, noStore },
+    );
+  const player = (await ask(false))?.response?.players?.[0] ?? null;
+  // Si la copia guardada dice "privado", se pregunta de nuevo: puede que el jugador acabe de hacerlo público.
+  if (player && player.communityvisibilitystate !== 3) return (await ask(true))?.response?.players?.[0] ?? player;
+  return player;
 }
 
 export async function getOwnedGames(steamid: string): Promise<OwnedGame[]> {
   if (isDemo()) return demoOwnedGames();
-  const data = await steamGet<{ response: { games?: OwnedGame[] } }>(
-    "/IPlayerService/GetOwnedGames/v1/",
-    { steamid, include_appinfo: "1", include_played_free_games: "1" },
-    { revalidate: CACHE.owned, tags: [tags.owned(steamid)], critical: true },
-  );
-  return data?.response?.games ?? [];
+  const ask = (noStore: boolean) =>
+    steamGet<{ response: { games?: OwnedGame[] } }>(
+      "/IPlayerService/GetOwnedGames/v1/",
+      { steamid, include_appinfo: "1", include_played_free_games: "1" },
+      { revalidate: CACHE.owned, tags: [tags.owned(steamid)], critical: true, noStore },
+    );
+  const games = (await ask(false))?.response?.games ?? [];
+  // Una lista vacía casi siempre significa "detalles de juego privados": no se da por buena la copia guardada.
+  if (games.length === 0) return (await ask(true))?.response?.games ?? [];
+  return games;
 }
 
 export async function getSchema(appid: number): Promise<SchemaAchievement[] | null> {
@@ -232,7 +245,7 @@ export async function getPlayerAchievements(steamid: string, appid: number): Pro
   const data = await steamGet<{ playerstats?: { success?: boolean; achievements?: RawPlayerAchievement[] } }>(
     "/ISteamUserStats/GetPlayerAchievements/v1/",
     { steamid, appid: String(appid), l: STEAM_LANG },
-    { revalidate: CACHE.playerAch, tags: [tags.game(steamid, appid)] },
+    { revalidate: CACHE.playerAch, tags: [tags.game(steamid, appid), tags.allGames(steamid)] },
   );
   if (!data?.playerstats?.success) return null;
   return data.playerstats.achievements ?? [];

@@ -57,9 +57,9 @@ export default async function Inicio() {
       )}
 
       {profile.isPrivate ? (
-        <PrivateNotice name={player.personaname} />
+        <PrivateNotice name={player.personaname} own={true} />
       ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
-        <EmptyNotice owned={profile.ownedCount} />
+        <EmptyNotice owned={profile.ownedCount} own={true} />
       ) : (
         <>
           <section className="stats" aria-label="Estadísticas">
