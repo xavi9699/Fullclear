@@ -140,3 +140,31 @@ main.page { flex: 1; padding-top: 36px; padding-bottom: 64px; display: flex; fle
 .site-footer { border-top: 1px solid var(--line-soft); padding: 22px 0; font-size: 13px; color: var(--muted); }
 .site-footer .container { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .demo-bar { background: #1a1710; border-bottom: 1px solid #6e5a33; color: #e6d3a8; font-size: 13px; text-align: center; padding: 8px 16px; }
+
+/* Tarjeta de nivel */
+.level-card { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; gap: 32px; padding: 28px 32px;
+  border-color: #3b3424;
+  background: radial-gradient(600px 260px at 0 0, rgba(201, 165, 92, .14), transparent 70%), linear-gradient(180deg, #181d27, var(--surface)); }
+.level-emblem { position: relative; width: 132px; height: 132px; flex: none; }
+.level-emblem svg { position: absolute; inset: 0; filter: drop-shadow(0 0 14px rgba(201, 165, 92, .25)); }
+.level-core { position: absolute; inset: 18px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #1f2532, #0e1117); border: 1px solid #3b3424;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.level-num { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 1; color: var(--text-strong); letter-spacing: -0.03em; }
+.level-prestige { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #e3c27c, #b88a3e); color: #0e1117;
+  font-family: var(--display); font-weight: 800; font-size: 12px; padding: 3px 12px; border-radius: 999px; box-shadow: 0 4px 12px -4px rgba(201, 165, 92, .6); white-space: nowrap; }
+.level-main { flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.level-rank { font-size: 30px; margin-top: 2px; }
+.level-block { display: flex; flex-direction: column; gap: 7px; }
+.xp-track { height: 10px; }
+.xp-track > div { background: linear-gradient(90deg, #b88a3e, #f1d79a); box-shadow: 0 0 12px rgba(201, 165, 92, .45); animation: fill-in 1.1s ease-out both; transform-origin: left; }
+.prestige-track { position: relative; height: 6px; border-radius: 999px; background: var(--line); margin-right: 10px; }
+.prestige-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #7a5fb0, #a77be6); animation: fill-in 1.3s ease-out both; transform-origin: left; }
+.prestige-tick { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); }
+.prestige-tick.reached { border-color: #a77be6; background: #a77be6; }
+.prestige-goal { position: absolute; right: -10px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--gold);
+  color: var(--gold); display: flex; align-items: center; justify-content: center; }
+.level-side { flex: 1 1 180px; display: flex; flex-direction: column; gap: 14px; padding-left: 28px; border-left: 1px solid var(--line); }
+.level-stat { font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--text-strong); letter-spacing: -0.02em; margin-top: 2px; }
+@media (max-width: 760px) { .level-side { padding-left: 0; border-left: 0; flex-direction: row; flex-wrap: wrap; gap: 24px; } }
+@keyframes fill-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .xp-track > div, .prestige-fill { animation: none; } }

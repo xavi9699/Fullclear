@@ -1,7 +1,6 @@
 import { headerImages } from "@/lib/steam";
 import { SteamImg } from "./SteamImg";
-import { roman, tierFor, type LevelInfo } from "@/lib/xp";
-import { num } from "@/lib/format";
+import { tierFor } from "@/lib/xp";
 
 export function Track({ pct, color }: { pct: number; color?: string }) {
   return (
@@ -62,29 +61,5 @@ export function Ring({ pct, done }: { pct: number; done: boolean }) {
         )}
       </span>
     </span>
-  );
-}
-
-export function LevelCard({ level }: { level: LevelInfo }) {
-  const pct = (level.xpIntoLevel / level.xpNeeded) * 100;
-  return (
-    <div className="card" style={{ display: "flex", alignItems: "center", gap: 24, flex: "1 1 420px" }}>
-      <div style={{ width: 96, height: 96, flex: "none", borderRadius: "50%", border: "2px solid var(--gold)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "var(--bg)" }}>
-        <span style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: 34, lineHeight: 1, color: "var(--text-strong)" }}>{level.level}</span>
-        <span className="lbl" style={{ fontSize: 10 }}>Nivel</span>
-      </div>
-      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="row-between">
-          <span style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 20, color: "var(--text-strong)" }}>
-            {level.prestige > 0 ? `Prestigio ${roman(level.prestige)}` : "Camino al prestigio I"}
-          </span>
-          <span className="muted" style={{ fontSize: 13 }}>{num(level.xpIntoLevel)} / {num(level.xpNeeded)} XP</span>
-        </div>
-        <div className="track" style={{ height: 8 }}><div style={{ width: `${pct}%` }} /></div>
-        <p className="muted" style={{ fontSize: 13 }}>
-          {num(level.xpNeeded - level.xpIntoLevel)} XP para el nivel {level.level + 1} · {num(level.totalXp)} XP en total
-        </p>
-      </div>
-    </div>
   );
 }

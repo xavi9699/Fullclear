@@ -1,4 +1,5 @@
-const nf = new Intl.NumberFormat("es-ES");
+// "always": agrupa también los números de 4 cifras (3.453), que por defecto en español irían juntos.
+const nf = new Intl.NumberFormat("es-ES", { useGrouping: "always" } as Intl.NumberFormatOptions);
 const pf = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 
 export const num = (n: number) => nf.format(n);

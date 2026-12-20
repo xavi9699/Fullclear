@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
-import { AchIcon, Cover, LevelCard, TierChip, Track } from "@/components/ui";
+import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
+import { LevelCard } from "@/components/LevelCard";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
 import { ago, num, pct1 } from "@/lib/format";
@@ -32,6 +33,9 @@ export default async function Inicio() {
     .slice(0, 3);
   const close = games.filter((g) => !g.completed && g.total - g.unlocked <= 3 && g.unlocked > 0).sort((a, b) => b.pct - a.pct)[0];
   const latest = await withIcons(recent(profile, 5));
+  const dayAgo = Math.floor(Date.now() / 1000) - 86400;
+  const recentUnlocks = profile.unlocked.filter((u) => u.unlocktime >= dayAgo);
+  const recentXp = recentUnlocks.reduce((sum, u) => sum + u.xp, 0);
 
   return (
     <main className="page container">
@@ -45,8 +49,9 @@ export default async function Inicio() {
               : "Elige un juego y ve a por el siguiente logro."}
           </p>
         </div>
-        <LevelCard level={level} />
       </section>
+
+      <LevelCard level={level} recentXp={recentXp} recentCount={recentUnlocks.length} />
 
       {profile.isPrivate ? (
         <PrivateNotice name={player.personaname} />

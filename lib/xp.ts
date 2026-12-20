@@ -88,3 +88,25 @@ export function roman(n: number): string {
   }
   return out;
 }
+
+/** Rangos según el nivel dentro del prestigio actual. */
+export const RANKS: { from: number; name: string }[] = [
+  { from: 1, name: "Novato" },
+  { from: 10, name: "Aprendiz" },
+  { from: 20, name: "Explorador" },
+  { from: 30, name: "Cazador" },
+  { from: 45, name: "Veterano" },
+  { from: 60, name: "Experto" },
+  { from: 75, name: "Maestro" },
+  { from: 90, name: "Élite" },
+  { from: 100, name: "Leyenda" },
+];
+
+export function rankFor(level: number): { current: string; next: { name: string; level: number } | null } {
+  let idx = 0;
+  RANKS.forEach((r, i) => {
+    if (level >= r.from) idx = i;
+  });
+  const next = RANKS[idx + 1];
+  return { current: RANKS[idx].name, next: next ? { name: next.name, level: next.from } : null };
+}
