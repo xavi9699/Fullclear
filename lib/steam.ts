@@ -166,7 +166,21 @@ export async function getSchema(appid: number): Promise<SchemaAchievement[] | nu
     { appid: String(appid), l: STEAM_LANG },
     CACHE.schema,
   );
-  return data?.game?.availableGameStats?.achievements ?? null;
+  const list = data?.game?.availableGameStats?.achievements ?? null;
+  return list?.map((a) => ({ ...a, icon: iconUrl(appid, a.icon), icongray: iconUrl(appid, a.icongray) })) ?? null;
+}
+
+/**
+ * Steam devuelve los iconos de logros a veces como URL completa (a menudo en el dominio antiguo
+ * steamcdn-a.akamaihd.net, que ya falla) y a veces solo como nombre de archivo. Aquí se normalizan.
+ */
+export function iconUrl(appid: number, icon: string | undefined): string {
+  if (!icon) return "";
+  const base = `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${appid}/`;
+  if (!/^https?:\/\//.test(icon)) return base + icon.replace(/^\/+/, "");
+  const m = icon.match(/\/steamcommunity\/public\/images\/apps\/(\d+)\/([^/?#]+)/);
+  if (m) return `https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/${m[1]}/${m[2]}`;
+  return icon.replace(/^http:/, "https:");
 }
 
 export async function getGlobalPercents(appid: number): Promise<Record<string, number>> {
@@ -220,7 +234,13 @@ export async function getGameAchievements(steamid: string, appid: number): Promi
   });
 }
 
-/** Portada horizontal de la tienda de Steam. */
-export function headerImage(appid: number): string {
-  return `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/header.jpg`;
+/**
+ * Posibles portadas horizontales de un juego, en orden. Muchos juegos recientes guardan la portada
+ * en una ruta con un código propio; para esos, /api/portada pregunta a la tienda la dirección exacta.
+ */
+export function headerImages(appid: number): string[] {
+  return [
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`,
+    `/api/portada/${appid}`,
+  ];
 }

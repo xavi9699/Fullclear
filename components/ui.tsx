@@ -1,4 +1,5 @@
-import { headerImage } from "@/lib/steam";
+import { headerImages } from "@/lib/steam";
+import { SteamImg } from "./SteamImg";
 import { roman, tierFor, type LevelInfo } from "@/lib/xp";
 import { num } from "@/lib/format";
 
@@ -20,7 +21,7 @@ export function Cover({ appid, name }: { appid: number; name: string }) {
   return (
     <div className="cover">
       <div className="fallback">{name}</div>
-      {real && <img src={headerImage(appid)} alt="" loading="lazy" />}
+      {real && <SteamImg sources={headerImages(appid)} />}
     </div>
   );
 }
@@ -29,7 +30,11 @@ export function AchIcon({ src, percent, size = 56 }: { src?: string; percent: nu
   const t = tierFor(percent);
   return (
     <div className="ach-icon" style={{ borderColor: t.color, width: size, height: size }}>
-      {src ? <img src={src} alt="" loading="lazy" /> : <span aria-hidden="true">✦</span>}
+      {src ? (
+        <SteamImg sources={[src, src.replace("cdn.akamai.steamstatic.com", "cdn.cloudflare.steamstatic.com")]} fallback={<span aria-hidden="true">✦</span>} />
+      ) : (
+        <span aria-hidden="true">✦</span>
+      )}
     </div>
   );
 }
