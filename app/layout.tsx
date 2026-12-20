@@ -28,7 +28,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="site-footer">
             <div className="container">
               <span>FullClear v0.1 · No está afiliado a Valve ni a Steam.</span>
-              <RainToggle />
+              <span style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
+                <a href="/privacidad">Privacidad y aviso legal</a>
+                <RainToggle />
+              </span>
               <span>Datos de logros proporcionados por la API web de Steam.</span>
             </div>
           </footer>

@@ -54,11 +54,15 @@ export interface Profile {
   unlocked: UnlockedRef[];
   /** true si el jugador tiene tantos juegos que solo se han analizado los más jugados. */
   truncated: boolean;
+  /** true si Steam iba lento y algunos juegos no se han podido leer a tiempo. */
+  incomplete: boolean;
 }
 
 /** Máximo de juegos que se analizan por perfil (los más jugados primero). */
 const MAX_GAMES = 400;
 const CONCURRENCY = 8;
+/** Tiempo máximo para analizar un perfil: después se muestra lo que haya (Vercel corta a los 60 s). */
+const TIME_BUDGET_MS = 40000;
 
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
@@ -87,6 +91,7 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     level: levelFromXp(0),
     unlocked: [],
     truncated: false,
+    incomplete: false,
   };
   if (player.communityvisibilitystate !== 3) return empty;
 
@@ -103,7 +108,13 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   const analysed = candidates.slice(0, MAX_GAMES);
 
   const unlocked: UnlockedRef[] = [];
+  const deadline = Date.now() + TIME_BUDGET_MS;
+  let incomplete = false;
   const results = await pool(analysed, CONCURRENCY, async (g: OwnedGame): Promise<GameSummary | null> => {
+    if (Date.now() > deadline) {
+      incomplete = true;
+      return null;
+    }
     const [mine, percents] = await Promise.all([getPlayerAchievements(steamid, g.appid), getGlobalPercents(g.appid)]);
     if (!mine || mine.length === 0) return null;
     let got = 0;
@@ -163,6 +174,7 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     level: levelFromXp(totalXp),
     unlocked,
     truncated,
+    incomplete,
   };
 }
 

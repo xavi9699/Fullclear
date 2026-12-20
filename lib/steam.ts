@@ -74,23 +74,52 @@ const CACHE = {
   vanity: 86400,
 };
 
-async function steamGet<T>(path: string, params: Record<string, string>, revalidate: number): Promise<T | null> {
+/** Steam no responde (caído, saturado o demasiado lento). Lo recoge la página de error. */
+export class SteamUnavailableError extends Error {
+  constructor() {
+    super("Steam no responde");
+    this.name = "SteamUnavailableError";
+  }
+}
+
+interface GetOptions {
+  revalidate: number;
+  /** Etiquetas de caché, para poder vaciarla a mano (botón «Sincronizar ahora»). */
+  tags?: string[];
+  /** Si es imprescindible para la página: cuando Steam no responde, lanza SteamUnavailableError. */
+  critical?: boolean;
+}
+
+/** Tiempo máximo de espera de cada consulta a Steam. */
+const TIMEOUT_MS = 8000;
+
+async function steamGet<T>(path: string, params: Record<string, string>, opts: GetOptions): Promise<T | null> {
   const url = new URL(API + path);
   url.searchParams.set("key", process.env.STEAM_API_KEY ?? "");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  // Steam a veces responde 429 (demasiadas peticiones) o 5xx: se reintenta un par de veces.
+  // Steam a veces responde 429 (demasiadas peticiones), 5xx o tarda demasiado: se reintenta un par de veces.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(url, { next: { revalidate } });
+      const res = await fetch(url, {
+        next: { revalidate: opts.revalidate, tags: opts.tags },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
       if (res.ok) return (await res.json()) as T;
-      if (res.status !== 429 && res.status < 500) return null;
+      if (res.status !== 429 && res.status < 500) return null; // respuesta válida de "no hay datos"
     } catch {
-      // error de red: se reintenta
+      // error de red o tiempo agotado: se reintenta
     }
     await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
   }
+  if (opts.critical) throw new SteamUnavailableError();
   return null;
 }
+
+/** Etiquetas de caché de un jugador. */
+export const tags = {
+  owned: (steamid: string) => `owned:${steamid}`,
+  game: (steamid: string, appid: number) => `pa:${steamid}:${appid}`,
+};
 
 /** Llamada sin caché que devuelve el código HTTP, para la página de diagnóstico. */
 export async function steamStatus(path: string, params: Record<string, string>): Promise<{ status: number; body: unknown }> {
@@ -134,7 +163,7 @@ export async function resolveSteamId(input: string): Promise<string | null> {
   const data = await steamGet<{ response: { success: number; steamid?: string } }>(
     "/ISteamUser/ResolveVanityURL/v1/",
     { vanityurl: vanity },
-    CACHE.vanity,
+    { revalidate: CACHE.vanity },
   );
   return data?.response?.success === 1 && data.response.steamid ? data.response.steamid : null;
 }
@@ -144,7 +173,7 @@ export async function getPlayer(steamid: string): Promise<PlayerSummary | null> 
   const data = await steamGet<{ response: { players: PlayerSummary[] } }>(
     "/ISteamUser/GetPlayerSummaries/v2/",
     { steamids: steamid },
-    CACHE.player,
+    { revalidate: CACHE.player, critical: true },
   );
   return data?.response?.players?.[0] ?? null;
 }
@@ -154,7 +183,7 @@ export async function getOwnedGames(steamid: string): Promise<OwnedGame[]> {
   const data = await steamGet<{ response: { games?: OwnedGame[] } }>(
     "/IPlayerService/GetOwnedGames/v1/",
     { steamid, include_appinfo: "1", include_played_free_games: "1" },
-    CACHE.owned,
+    { revalidate: CACHE.owned, tags: [tags.owned(steamid)], critical: true },
   );
   return data?.response?.games ?? [];
 }
@@ -164,7 +193,7 @@ export async function getSchema(appid: number): Promise<SchemaAchievement[] | nu
   const data = await steamGet<{ game?: { availableGameStats?: { achievements?: SchemaAchievement[] } } }>(
     "/ISteamUserStats/GetSchemaForGame/v2/",
     { appid: String(appid), l: STEAM_LANG },
-    CACHE.schema,
+    { revalidate: CACHE.schema },
   );
   const list = data?.game?.availableGameStats?.achievements ?? null;
   return list?.map((a) => ({ ...a, icon: iconUrl(appid, a.icon), icongray: iconUrl(appid, a.icongray) })) ?? null;
@@ -188,7 +217,7 @@ export async function getGlobalPercents(appid: number): Promise<Record<string, n
   const data = await steamGet<{ achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } }>(
     "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
     { gameid: String(appid) },
-    CACHE.percents,
+    { revalidate: CACHE.percents },
   );
   const out: Record<string, number> = {};
   for (const a of data?.achievementpercentages?.achievements ?? []) {
@@ -203,7 +232,7 @@ export async function getPlayerAchievements(steamid: string, appid: number): Pro
   const data = await steamGet<{ playerstats?: { success?: boolean; achievements?: RawPlayerAchievement[] } }>(
     "/ISteamUserStats/GetPlayerAchievements/v1/",
     { steamid, appid: String(appid), l: STEAM_LANG },
-    CACHE.playerAch,
+    { revalidate: CACHE.playerAch, tags: [tags.game(steamid, appid)] },
   );
   if (!data?.playerstats?.success) return null;
   return data.playerstats.achievements ?? [];

@@ -6,6 +6,7 @@ import { getGameAchievements, getOwnedGames, getPlayer } from "@/lib/steam";
 import { COMPLETION_BONUS, TIERS, TIER_ORDER, tierFor } from "@/lib/xp";
 import { AchievementList } from "@/components/AchievementList";
 import { Cover, Track } from "@/components/ui";
+import { SyncButton } from "@/components/SyncButton";
 import { hours, num } from "@/lib/format";
 
 type Props = { params: Promise<{ appid: string }>; searchParams: Promise<{ u?: string }> };
@@ -70,12 +71,15 @@ export default async function Juego(props: Props) {
       <section className="card" style={{ padding: 0, overflow: "hidden", display: "flex", flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 360px", minWidth: 0 }}><Cover appid={id} name={name} done={done} /></div>
         <div style={{ flex: "2 1 480px", padding: 28, display: "flex", flexDirection: "column", gap: 16, justifyContent: "center" }}>
-          <div>
-            <h1 style={{ fontSize: 36 }}>{name}</h1>
-            <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
-              {!isOwner && player ? `Progreso de ${player.personaname} · ` : ""}
-              {game ? `${hours(game.playtime_forever)} jugadas` : ""}
-            </p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
+            <div style={{ minWidth: 0 }}>
+              <h1 style={{ fontSize: 36 }}>{name}</h1>
+              <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>
+                {!isOwner && player ? `Progreso de ${player.personaname} · ` : ""}
+                {game ? `${hours(game.playtime_forever)} jugadas` : ""}
+              </p>
+            </div>
+            {isOwner && <SyncButton appid={id} />}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="row-between" style={{ fontSize: 14 }}>
@@ -87,7 +91,7 @@ export default async function Juego(props: Props) {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 24, fontSize: 13 }} className="muted">
             <span><b className="strong">{num(done ? xpGot + bonus : xpGot)} XP</b> obtenida</span>
             <span>{done ? <b style={{ color: "var(--gold)" }}>Completado · bonus de +{num(bonus)} XP incluido</b> : <><b className="strong">+{num(bonus)} XP</b> extra al completarlo</>}</span>
-            <span>Datos de Steam · se actualizan cada pocos minutos</span>
+            <span>{isOwner ? "Se actualiza sola cada 5 minutos, o al momento con «Sincronizar ahora»" : "Datos de Steam · se actualizan cada pocos minutos"}</span>
           </div>
         </div>
       </section>

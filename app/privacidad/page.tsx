@@ -1,0 +1,100 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacidad y aviso legal" };
+
+// Datos del responsable. Sustituir por los reales antes de abrir la web al público.
+const RESPONSABLE = "[Nombre y apellidos del responsable]";
+const CONTACTO = "[correo de contacto]";
+const ACTUALIZADO = "20 de diciembre de 2026";
+
+export default function Privacidad() {
+  return (
+    <main className="page container">
+      <article className="prose">
+        <p className="lbl">Última actualización: {ACTUALIZADO}</p>
+        <h1 style={{ fontSize: 36 }}>Privacidad y aviso legal</h1>
+        <p>
+          FullClear es un proyecto personal y gratuito para seguir el progreso de logros de Steam. Aquí te contamos, de forma
+          sencilla, qué datos usamos y para qué.
+        </p>
+
+        <h2>Quién es el responsable</h2>
+        <p>
+          El responsable de FullClear y del tratamiento de los datos es {RESPONSABLE}. Puedes escribir a {CONTACTO} para
+          cualquier consulta sobre privacidad o sobre la web.
+        </p>
+
+        <h2>Qué datos usamos</h2>
+        <p>Solo datos <b>públicos</b> de tu perfil de Steam, que obtenemos a través de la API web oficial de Steam:</p>
+        <ul>
+          <li>Tu identificador de Steam (SteamID), tu nombre público y tu avatar.</li>
+          <li>Tu lista de juegos y el tiempo jugado, si los tienes públicos.</li>
+          <li>Los logros que has conseguido en cada juego y su fecha.</li>
+        </ul>
+        <p>
+          <b>Nunca vemos tu contraseña.</b> El inicio de sesión se hace en la web oficial de Steam, que solo nos confirma tu
+          SteamID. No pedimos correo, teléfono ni ningún otro dato.
+        </p>
+
+        <h2>Para qué los usamos</h2>
+        <p>
+          Para mostrarte tu progreso, calcular tu experiencia, nivel y prestigio, y enseñar tu perfil público de FullClear.
+          No vendemos ni cedemos tus datos, no hacemos publicidad personalizada y no creamos perfiles comerciales.
+        </p>
+
+        <h2>Base legal</h2>
+        <p>
+          Tratamos tus datos porque tú lo pides al iniciar sesión con Steam (consentimiento) y, en el caso de los perfiles
+          que cualquiera puede consultar pegando un enlace, por interés legítimo, ya que se trata de información que el propio
+          jugador ha hecho pública en Steam. Si quieres que tu perfil no se vea en FullClear, basta con poner tus «Detalles de
+          juego» como privados en Steam.
+        </p>
+
+        <h2>Cuánto tiempo los guardamos</h2>
+        <p>
+          En esta versión FullClear <b>no tiene base de datos</b>: no guardamos tu perfil de forma permanente. Solo se
+          conservan copias temporales de las respuestas de Steam para no repetir consultas: de 5 minutos para tus logros, 10
+          minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
+        </p>
+
+        <h2>Cookies y almacenamiento en tu navegador</h2>
+        <ul>
+          <li>
+            <b>fc_session</b>: cookie técnica que mantiene tu sesión iniciada durante 30 días. Es imprescindible para que la
+            web funcione, por eso no pedimos consentimiento para ella. Se borra al pulsar «Salir».
+          </li>
+          <li>
+            <b>Almacenamiento local</b>: los logros que marcas a mano y si tienes activada la lluvia de logros se guardan
+            solo en tu navegador. No nos llegan.
+          </li>
+        </ul>
+        <p>No usamos cookies de análisis, publicidad ni seguimiento.</p>
+
+        <h2>Quién más interviene</h2>
+        <ul>
+          <li><b>Valve Corporation (Steam)</b>: fuente de los datos y del inicio de sesión.</li>
+          <li>
+            <b>Vercel Inc.</b>: aloja la web. Sus servidores pueden estar fuera de la Unión Europea; Vercel aplica las
+            garantías que exige el RGPD para estas transferencias.
+          </li>
+          <li><b>Google Fonts</b>: sirve las tipografías de la web, por lo que tu navegador se conecta a sus servidores.</li>
+        </ul>
+
+        <h2>Tus derechos</h2>
+        <p>
+          Puedes pedir acceso, rectificación, supresión, oposición, limitación o portabilidad de tus datos escribiendo a{" "}
+          {CONTACTO}. Si crees que no hemos atendido bien tu petición, puedes reclamar ante la{" "}
+          <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">Agencia Española de Protección de Datos</a>.
+        </p>
+
+        <h2>Aviso legal</h2>
+        <p>
+          FullClear no está afiliado, patrocinado ni respaldado por Valve Corporation ni por Steam. Steam y su logotipo son
+          marcas de Valve Corporation. Los nombres, portadas e iconos de los juegos y logros pertenecen a sus respectivos
+          propietarios y se muestran solo para identificar cada juego. FullClear se ofrece tal cual, sin garantía de que los
+          datos estén siempre disponibles o actualizados, ya que dependen del servicio de Steam.
+        </p>
+      </article>
+    </main>
+  );
+}

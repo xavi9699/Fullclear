@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
+import { SteamUnavailableError } from "@/lib/steam";
 import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
 import { LevelCard } from "@/components/LevelCard";
 import { PrivateNotice } from "@/components/PrivateNotice";
@@ -22,9 +23,7 @@ export default async function Inicio() {
   const me = await getSessionSteamId();
   if (!me) redirect("/");
   const profile = await getProfile(me);
-  if (!profile) {
-    return <main className="page container"><p className="notice">No hemos podido leer tu perfil de Steam. Inténtalo de nuevo en unos minutos.</p></main>;
-  }
+  if (!profile) throw new SteamUnavailableError();
   const { player, totals, level, games } = profile;
 
   const hunting = games
@@ -52,6 +51,10 @@ export default async function Inicio() {
       </section>
 
       <LevelCard level={level} recentXp={recentXp} recentCount={recentUnlocks.length} />
+
+      {profile.incomplete && (
+        <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
+      )}
 
       {profile.isPrivate ? (
         <PrivateNotice name={player.personaname} />

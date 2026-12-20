@@ -5,7 +5,8 @@ import { getPlayer, isDemo } from "@/lib/steam";
 
 export async function Header() {
   const me = await getSessionSteamId();
-  const player = me ? await getPlayer(me) : null;
+  // Si Steam no responde, la cabecera se pinta igual (sin avatar) y el error lo muestra la página.
+  const player = me ? await getPlayer(me).catch(() => null) : null;
   return (
     <>
       {isDemo() && (
