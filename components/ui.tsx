@@ -1,0 +1,70 @@
+import { headerImage } from "@/lib/steam";
+import { roman, tierFor, type LevelInfo } from "@/lib/xp";
+import { num } from "@/lib/format";
+
+export function Track({ pct, color }: { pct: number; color?: string }) {
+  return (
+    <div className="track" role="presentation">
+      <div style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} />
+    </div>
+  );
+}
+
+export function TierChip({ percent }: { percent: number | null }) {
+  const t = tierFor(percent);
+  return <span className="chip" style={{ color: t.color }}>{t.label}</span>;
+}
+
+export function Cover({ appid, name }: { appid: number; name: string }) {
+  const real = appid < 900000; // los juegos del modo demo no tienen portada
+  return (
+    <div className="cover">
+      <div className="fallback">{name}</div>
+      {real && <img src={headerImage(appid)} alt="" loading="lazy" />}
+    </div>
+  );
+}
+
+export function AchIcon({ src, percent, size = 56 }: { src?: string; percent: number | null; size?: number }) {
+  const t = tierFor(percent);
+  return (
+    <div className="ach-icon" style={{ borderColor: t.color, width: size, height: size }}>
+      {src ? <img src={src} alt="" loading="lazy" /> : <span aria-hidden="true">✦</span>}
+    </div>
+  );
+}
+
+export function Ring({ pct, done }: { pct: number; done: boolean }) {
+  const c = 2 * Math.PI * 18;
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" style={{ flex: "none" }}>
+      <circle cx="22" cy="22" r="18" fill="none" stroke="#252C38" strokeWidth="4" />
+      <circle cx="22" cy="22" r="18" fill="none" stroke={done ? "#C9A55C" : "#E8E6E1"} strokeWidth="4" strokeLinecap="round"
+        strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 22 22)" />
+    </svg>
+  );
+}
+
+export function LevelCard({ level }: { level: LevelInfo }) {
+  const pct = (level.xpIntoLevel / level.xpNeeded) * 100;
+  return (
+    <div className="card" style={{ display: "flex", alignItems: "center", gap: 24, flex: "1 1 420px" }}>
+      <div style={{ width: 96, height: 96, flex: "none", borderRadius: "50%", border: "2px solid var(--gold)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "var(--bg)" }}>
+        <span style={{ fontFamily: "var(--display)", fontWeight: 800, fontSize: 34, lineHeight: 1, color: "var(--text-strong)" }}>{level.level}</span>
+        <span className="lbl" style={{ fontSize: 10 }}>Nivel</span>
+      </div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="row-between">
+          <span style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 20, color: "var(--text-strong)" }}>
+            {level.prestige > 0 ? `Prestigio ${roman(level.prestige)}` : "Camino al prestigio I"}
+          </span>
+          <span className="muted" style={{ fontSize: 13 }}>{num(level.xpIntoLevel)} / {num(level.xpNeeded)} XP</span>
+        </div>
+        <div className="track" style={{ height: 8 }}><div style={{ width: `${pct}%` }} /></div>
+        <p className="muted" style={{ fontSize: 13 }}>
+          {num(level.xpNeeded - level.xpIntoLevel)} XP para el nivel {level.level + 1} · {num(level.totalXp)} XP en total
+        </p>
+      </div>
+    </div>
+  );
+}

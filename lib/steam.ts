@@ -1,0 +1,203 @@
+// Acceso a la API web de Steam, con caché de Next.js para no gastar llamadas.
+// Si no hay STEAM_API_KEY, todo sale de lib/demo.ts (modo demo).
+
+import {
+  DEMO_PLAYER,
+  DEMO_STEAMID,
+  demoOwnedGames,
+  demoPercents,
+  demoPlayerAchievements,
+  demoSchema,
+} from "./demo";
+
+const API = "https://api.steampowered.com";
+/** Idioma de los textos de Steam: "spanish" = español de España. */
+export const STEAM_LANG = "spanish";
+
+export function isDemo(): boolean {
+  return !process.env.STEAM_API_KEY;
+}
+
+export interface PlayerSummary {
+  steamid: string;
+  personaname: string;
+  avatarfull: string;
+  profileurl: string;
+  /** 3 = público. Cualquier otro valor: privado o solo amigos. */
+  communityvisibilitystate: number;
+}
+
+export interface OwnedGame {
+  appid: number;
+  name: string;
+  playtime_forever: number; // minutos
+  rtime_last_played?: number; // segundos unix
+  has_community_visible_stats?: boolean;
+}
+
+export interface SchemaAchievement {
+  name: string; // nombre interno (apiname)
+  displayName: string;
+  description?: string;
+  icon: string;
+  icongray: string;
+  hidden: number;
+}
+
+export interface RawPlayerAchievement {
+  apiname: string;
+  achieved: number;
+  unlocktime: number;
+  name?: string;
+  description?: string;
+}
+
+export interface Achievement {
+  apiname: string;
+  name: string;
+  description: string;
+  icon: string;
+  icongray: string;
+  hidden: boolean;
+  achieved: boolean;
+  unlocktime: number;
+  percent: number | null;
+}
+
+/** Duraciones de caché (segundos). */
+const CACHE = {
+  player: 600,
+  owned: 600,
+  playerAch: 300,
+  schema: 86400,
+  percents: 86400,
+  vanity: 86400,
+};
+
+async function steamGet<T>(path: string, params: Record<string, string>, revalidate: number): Promise<T | null> {
+  const url = new URL(API + path);
+  url.searchParams.set("key", process.env.STEAM_API_KEY ?? "");
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  try {
+    const res = await fetch(url, { next: { revalidate } });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function isSteamId64(s: string): boolean {
+  return /^7656119\d{10}$/.test(s);
+}
+
+/**
+ * Convierte lo que pegue el usuario (enlace de perfil, SteamID64 o nombre personalizado)
+ * en un SteamID64. Devuelve null si no lo encuentra.
+ */
+export async function resolveSteamId(input: string): Promise<string | null> {
+  const raw = input.trim();
+  if (!raw) return null;
+  if (isDemo()) return DEMO_STEAMID;
+
+  const profiles = raw.match(/steamcommunity\.com\/profiles\/(\d{17})/i);
+  if (profiles) return profiles[1];
+  if (isSteamId64(raw)) return raw;
+
+  const idMatch = raw.match(/steamcommunity\.com\/id\/([^/?#]+)/i);
+  const vanity = idMatch ? idMatch[1] : /^[A-Za-z0-9_-]{2,32}$/.test(raw) ? raw : null;
+  if (!vanity) return null;
+
+  const data = await steamGet<{ response: { success: number; steamid?: string } }>(
+    "/ISteamUser/ResolveVanityURL/v1/",
+    { vanityurl: vanity },
+    CACHE.vanity,
+  );
+  return data?.response?.success === 1 && data.response.steamid ? data.response.steamid : null;
+}
+
+export async function getPlayer(steamid: string): Promise<PlayerSummary | null> {
+  if (isDemo()) return steamid === DEMO_STEAMID ? DEMO_PLAYER : null;
+  const data = await steamGet<{ response: { players: PlayerSummary[] } }>(
+    "/ISteamUser/GetPlayerSummaries/v2/",
+    { steamids: steamid },
+    CACHE.player,
+  );
+  return data?.response?.players?.[0] ?? null;
+}
+
+export async function getOwnedGames(steamid: string): Promise<OwnedGame[]> {
+  if (isDemo()) return demoOwnedGames();
+  const data = await steamGet<{ response: { games?: OwnedGame[] } }>(
+    "/IPlayerService/GetOwnedGames/v1/",
+    { steamid, include_appinfo: "1", include_played_free_games: "1" },
+    CACHE.owned,
+  );
+  return data?.response?.games ?? [];
+}
+
+export async function getSchema(appid: number): Promise<SchemaAchievement[] | null> {
+  if (isDemo()) return demoSchema(appid);
+  const data = await steamGet<{ game?: { availableGameStats?: { achievements?: SchemaAchievement[] } } }>(
+    "/ISteamUserStats/GetSchemaForGame/v2/",
+    { appid: String(appid), l: STEAM_LANG },
+    CACHE.schema,
+  );
+  return data?.game?.availableGameStats?.achievements ?? null;
+}
+
+export async function getGlobalPercents(appid: number): Promise<Record<string, number>> {
+  if (isDemo()) return demoPercents(appid) ?? {};
+  const data = await steamGet<{ achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } }>(
+    "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/",
+    { gameid: String(appid) },
+    CACHE.percents,
+  );
+  const out: Record<string, number> = {};
+  for (const a of data?.achievementpercentages?.achievements ?? []) {
+    const p = typeof a.percent === "string" ? parseFloat(a.percent) : a.percent;
+    if (!Number.isNaN(p)) out[a.name] = p;
+  }
+  return out;
+}
+
+export async function getPlayerAchievements(steamid: string, appid: number): Promise<RawPlayerAchievement[] | null> {
+  if (isDemo()) return demoPlayerAchievements(appid);
+  const data = await steamGet<{ playerstats?: { success?: boolean; achievements?: RawPlayerAchievement[] } }>(
+    "/ISteamUserStats/GetPlayerAchievements/v1/",
+    { steamid, appid: String(appid), l: STEAM_LANG },
+    CACHE.playerAch,
+  );
+  if (!data?.playerstats?.success) return null;
+  return data.playerstats.achievements ?? [];
+}
+
+/** Todos los logros de un juego para un jugador, con icono, rareza y estado. */
+export async function getGameAchievements(steamid: string, appid: number): Promise<Achievement[] | null> {
+  const [schema, percents, mine] = await Promise.all([
+    getSchema(appid),
+    getGlobalPercents(appid),
+    getPlayerAchievements(steamid, appid),
+  ]);
+  if (!schema || schema.length === 0) return null;
+  const byName = new Map((mine ?? []).map((a) => [a.apiname, a]));
+  return schema.map((s) => {
+    const m = byName.get(s.name);
+    return {
+      apiname: s.name,
+      name: s.displayName || m?.name || s.name,
+      description: s.description || m?.description || "",
+      icon: s.icon,
+      icongray: s.icongray,
+      hidden: s.hidden === 1,
+      achieved: m?.achieved === 1,
+      unlocktime: m?.unlocktime ?? 0,
+      percent: percents[s.name] ?? null,
+    };
+  });
+}
+
+/** Portada horizontal de la tienda de Steam. */
+export function headerImage(appid: number): string {
+  return `https://cdn.akamai.steamstatic.com/steam/apps/${appid}/header.jpg`;
+}

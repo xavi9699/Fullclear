@@ -1,0 +1,73 @@
+# FullClear v0.1
+
+Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con prestigio y perfil público con vitrina.
+
+## Qué incluye esta versión
+
+- **Entrar con Steam** (OpenID). La contraseña se escribe en la web oficial de Steam; FullClear solo recibe el SteamID público.
+- **Consultar cualquier perfil público** sin iniciar sesión: basta con pegar el enlace del perfil en la portada.
+- **Inicio**: nivel, prestigio, estadísticas, juegos en progreso y últimos logros conseguidos.
+- **Biblioteca**: todos los juegos con logros, con filtros, buscador y % completado.
+- **Ficha de juego**: todos los logros con su **icono real de Steam** (en color si está conseguido y en gris si no), rareza, XP y fecha. Incluye logros secretos con botón «Revelar» y marcado manual (sin XP, guardado en el navegador).
+- **Perfil público**: nivel, estadísticas, los 6 logros más raros y la vitrina de juegos.
+- Textos de Steam en **español de España** cuando el juego los tiene traducidos; si no, en inglés.
+- **Modo demo**: si no hay clave de Steam configurada, la web funciona con datos de ejemplo.
+
+Las misiones diarias, el foro y los logros destacados que elige el usuario necesitan base de datos y están previstos para la v0.2.
+
+## Publicarla en internet (gratis, unos 15 minutos)
+
+### 1. Subir el código a GitHub
+1. Entra en <https://github.com/new>, ponle de nombre `fullclear`, déjalo en **Public** o **Private** y pulsa **Create repository**.
+2. En la página del repositorio vacío, pulsa **uploading an existing file**.
+3. Descomprime `fullclear.zip` en tu ordenador, abre la carpeta `fullclear`, selecciona **todo su contenido** (no la carpeta en sí) y arrástralo a la página.
+4. Pulsa **Commit changes**.
+
+### 2. Conseguir la clave de la API de Steam
+1. Entra en <https://steamcommunity.com/dev/apikey> con tu cuenta de Steam.
+2. En «Nombre de dominio» escribe `fullclear.vercel.app` (o el dominio que vayas a usar) y acepta las condiciones.
+3. Copia la clave. **No la compartas con nadie ni la publiques en GitHub.**
+
+Puedes saltarte este paso de momento: la web arrancará en modo demo.
+
+### 3. Publicar en Vercel
+1. Entra en <https://vercel.com/signup> y regístrate **con tu cuenta de GitHub**.
+2. Pulsa **Add New… › Project**, elige el repositorio `fullclear` y pulsa **Import**.
+3. Despliega **Environment Variables** y añade:
+   - `STEAM_API_KEY` → la clave del paso 2
+   - `SESSION_SECRET` → un texto largo e inventado, de 40 caracteres o más (por ejemplo, varias palabras y números seguidos)
+4. Pulsa **Deploy**. En un par de minutos tendrás la web en una dirección del tipo `https://fullclear-xxxx.vercel.app`.
+
+Si añades o cambias la clave más tarde (en **Settings › Environment Variables**), vuelve a desplegar desde **Deployments › … › Redeploy**.
+
+### 4. Requisito para los usuarios
+Para que FullClear lea los logros de alguien, en Steam debe tener **Perfil › Editar perfil › Configuración de privacidad › Detalles de juego: Público**. Si no, la web muestra un aviso con estas instrucciones.
+
+## Probarla en tu ordenador (opcional)
+
+Necesitas [Node.js](https://nodejs.org) 20 o superior.
+
+```bash
+npm install
+cp .env.example .env.local   # y rellena las variables si quieres datos reales
+npm run dev
+```
+
+Abre <http://localhost:3000>.
+
+## Cómo funciona por dentro
+
+| Carpeta | Qué hay |
+|---|---|
+| `app/` | Páginas (`/`, `/inicio`, `/biblioteca`, `/juego/[appid]`, `/u/[id]`) y rutas de inicio de sesión |
+| `components/` | Piezas de la interfaz: logo, cabecera, listas de juegos y de logros |
+| `lib/steam.ts` | Llamadas a la API de Steam, con caché para no gastar llamadas |
+| `lib/profile.ts` | Cálculo del progreso, la XP y los logros destacados de un jugador |
+| `lib/xp.ts` | Rarezas, XP por logro, curva de niveles y prestigio |
+| `lib/demo.ts` | Datos de ejemplo del modo demo |
+
+**Experiencia:** común (más del 50 % de jugadores) 10 XP · poco común (20–50 %) 25 · raro (5–20 %) 60 · épico (1–5 %) 150 · legendario (menos del 1 %) 400. Completar un juego al 100 % da un 25 % extra de su XP. Cada nivel cuesta un poco más que el anterior, y cada 100 niveles se sube un prestigio.
+
+**Caché:** los datos de cada juego (iconos, nombres y % global) se guardan 24 horas, y los logros de cada jugador, 5 minutos. La primera visita a un perfil con muchos juegos puede tardar unos segundos; las siguientes son instantáneas. En esta versión se analizan como máximo los 400 juegos más jugados de cada perfil.
+
+FullClear no está afiliado a Valve ni a Steam.

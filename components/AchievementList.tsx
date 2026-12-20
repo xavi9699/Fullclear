@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { Achievement } from "@/lib/steam";
+import { TIERS, TIER_ORDER, tierFor, type TierKey } from "@/lib/xp";
+import { AchIcon, TierChip } from "./ui";
+
+type Filter = "todos" | "pendientes" | "conseguidos";
+type Sort = "raros" | "comunes" | "recientes";
+
+function fmtPct(p: number | null) {
+  return p === null ? "—" : `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(p)} %`;
+}
+function fmtDate(unix: number) {
+  return new Date(unix * 1000).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+}
+
+const Check = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5FB37D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+);
+
+export function AchievementList({ achievements, storageKey, canMark }: { achievements: Achievement[]; storageKey: string; canMark: boolean }) {
+  const [filter, setFilter] = useState<Filter>("todos");
+  const [sort, setSort] = useState<Sort>("raros");
+  const [tier, setTier] = useState<TierKey | "todas">("todas");
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [manual, setManual] = useState<Set<string>>(new Set());
+
+  // Los marcados a mano se guardan solo en este navegador (en la v0.2 irán a la base de datos).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) setManual(new Set(JSON.parse(raw) as string[]));
+    } catch {}
+  }, [storageKey]);
+
+  function toggleManual(apiname: string) {
+    setManual((prev) => {
+      const next = new Set(prev);
+      if (next.has(apiname)) next.delete(apiname);
+      else next.add(apiname);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify([...next]));
+      } catch {}
+      return next;
+    });
+  }
+
+  const counts = {
+    todos: achievements.length,
+    pendientes: achievements.filter((a) => !a.achieved).length,
+    conseguidos: achievements.filter((a) => a.achieved).length,
+  };
+
+  const list = useMemo(() => {
+    const out = achievements.filter((a) => {
+      if (filter === "pendientes" && a.achieved) return false;
+      if (filter === "conseguidos" && !a.achieved) return false;
+      if (tier !== "todas" && tierFor(a.percent).key !== tier) return false;
+      return true;
+    });
+    const p = (a: Achievement) => a.percent ?? 100;
+    if (sort === "raros") out.sort((a, b) => p(a) - p(b));
+    if (sort === "comunes") out.sort((a, b) => p(b) - p(a));
+    if (sort === "recientes") out.sort((a, b) => b.unlocktime - a.unlocktime || p(a) - p(b));
+    return out;
+  }, [achievements, filter, sort, tier]);
+
+  const tabs: [Filter, string][] = [["todos", "Todos"], ["pendientes", "Pendientes"], ["conseguidos", "Conseguidos"]];
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" className="pill" aria-pressed={filter === k} onClick={() => setFilter(k)}>{label} · {counts[k]}</button>
+        ))}
+        <div style={{ flex: "1 1 40px" }} />
+        <label className="sr-only" htmlFor="rareza">Rareza</label>
+        <select id="rareza" className="input" style={{ height: 36 }} value={tier} onChange={(e) => setTier(e.target.value as TierKey | "todas")}>
+          <option value="todas">Todas las rarezas</option>
+          {TIER_ORDER.map((k) => <option key={k} value={k}>{TIERS[k].label}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="orden-logros">Ordenar</label>
+        <select id="orden-logros" className="input" style={{ height: 36 }} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+          <option value="raros">Más raros primero</option>
+          <option value="comunes">Más comunes primero</option>
+          <option value="recientes">Conseguidos recientemente</option>
+        </select>
+      </div>
+
+      <div className="card ach-list">
+        {list.length === 0 && <p className="muted" style={{ padding: 20 }}>No hay logros con estos filtros.</p>}
+        {list.map((a) => {
+          const t = tierFor(a.percent);
+          const secret = a.hidden && !a.achieved && !revealed.has(a.apiname);
+          const isManual = !a.achieved && manual.has(a.apiname);
+          return (
+            <div key={a.apiname} className={`ach${a.achieved ? " got" : ""}`}>
+              <AchIcon src={a.achieved ? a.icon : a.icongray || a.icon} percent={a.percent} />
+              <div className="ach-main">
+                <div className="ach-title">
+                  <span>{secret ? "Logro secreto" : a.name}</span>
+                  <TierChip percent={a.percent} />
+                </div>
+                <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>
+                  {secret ? (
+                    <>
+                      Descripción oculta para evitar spoilers.{" "}
+                      <button type="button" className="linkish" onClick={() => setRevealed(new Set(revealed).add(a.apiname))}>Revelar</button>
+                    </>
+                  ) : (
+                    a.description || "Sin descripción."
+                  )}
+                </div>
+                <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>
+                  {fmtPct(a.percent)} de jugadores
+                  {a.achieved && a.unlocktime > 0 && ` · conseguido el ${fmtDate(a.unlocktime)}`}
+                </div>
+              </div>
+              <span className="ach-xp" style={{ color: a.achieved ? "var(--text-strong)" : "var(--muted)" }}>{t.xp} XP</span>
+              {a.achieved ? (
+                <span className="ach-state" style={{ color: "#5FB37D", fontWeight: 600 }}><Check />Verificado</span>
+              ) : canMark ? (
+                <label className="ach-state" style={{ color: isManual ? "var(--text)" : "var(--link)" }}>
+                  <input type="checkbox" checked={isManual} onChange={() => toggleManual(a.apiname)} />
+                  {isManual ? "Manual · sin XP" : "Marcar a mano"}
+                </label>
+              ) : (
+                <span className="ach-state muted">Pendiente</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

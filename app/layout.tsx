@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { Header } from "@/components/Header";
+
+export const metadata: Metadata = {
+  title: { default: "FullClear", template: "%s · FullClear" },
+  description: "Tu caza de logros de Steam, al 100 %. Progreso, rareza, niveles y prestigio.",
+  icons: { icon: "/icon.svg" },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="es-ES">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+        />
+      </head>
+      <body>
+        <Header />
+        {children}
+        <footer className="site-footer">
+          <div className="container">
+            <span>FullClear v0.1 · No está afiliado a Valve ni a Steam.</span>
+            <span>Datos de logros proporcionados por la API web de Steam.</span>
+          </div>
+        </footer>
+      </body>
+    </html>
+  );
+}

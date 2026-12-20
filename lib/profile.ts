@@ -1,0 +1,178 @@
+// Calcula el perfil completo de un jugador: progreso por juego, XP, nivel y logros destacados.
+
+import {
+  getGlobalPercents,
+  getOwnedGames,
+  getPlayer,
+  getPlayerAchievements,
+  getSchema,
+  type OwnedGame,
+  type PlayerSummary,
+} from "./steam";
+import { COMPLETION_BONUS, levelFromXp, tierFor, type LevelInfo, type TierKey } from "./xp";
+
+export interface GameSummary {
+  appid: number;
+  name: string;
+  playtimeMinutes: number;
+  lastPlayed: number;
+  total: number;
+  unlocked: number;
+  pct: number;
+  xp: number;
+  completed: boolean;
+}
+
+export interface UnlockedRef {
+  appid: number;
+  gameName: string;
+  apiname: string;
+  name: string;
+  description: string;
+  percent: number | null;
+  unlocktime: number;
+  xp: number;
+  icon?: string;
+}
+
+export interface Profile {
+  player: PlayerSummary;
+  isPrivate: boolean;
+  games: GameSummary[];
+  totals: {
+    unlocked: number;
+    achievements: number;
+    completed: number;
+    started: number;
+    xp: number;
+    avgRarity: number | null;
+    byTier: Record<TierKey, number>;
+  };
+  level: LevelInfo;
+  unlocked: UnlockedRef[];
+  /** true si el jugador tiene tantos juegos que solo se han analizado los más jugados. */
+  truncated: boolean;
+}
+
+/** Máximo de juegos que se analizan por perfil (los más jugados primero). */
+const MAX_GAMES = 400;
+const CONCURRENCY = 8;
+
+async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+export async function getProfile(steamid: string): Promise<Profile | null> {
+  const player = await getPlayer(steamid);
+  if (!player) return null;
+
+  const byTier: Record<TierKey, number> = { legendario: 0, epico: 0, raro: 0, pocoComun: 0, comun: 0 };
+  const empty: Profile = {
+    player,
+    isPrivate: true,
+    games: [],
+    totals: { unlocked: 0, achievements: 0, completed: 0, started: 0, xp: 0, avgRarity: null, byTier },
+    level: levelFromXp(0),
+    unlocked: [],
+    truncated: false,
+  };
+  if (player.communityvisibilitystate !== 3) return empty;
+
+  const owned = await getOwnedGames(steamid);
+  if (owned.length === 0) return empty;
+
+  const candidates = owned
+    .filter((g) => g.playtime_forever > 0 && g.has_community_visible_stats !== false)
+    .sort((a, b) => b.playtime_forever - a.playtime_forever);
+  const truncated = candidates.length > MAX_GAMES;
+  const analysed = candidates.slice(0, MAX_GAMES);
+
+  const unlocked: UnlockedRef[] = [];
+  const results = await pool(analysed, CONCURRENCY, async (g: OwnedGame): Promise<GameSummary | null> => {
+    const [mine, percents] = await Promise.all([getPlayerAchievements(steamid, g.appid), getGlobalPercents(g.appid)]);
+    if (!mine || mine.length === 0) return null;
+    let got = 0;
+    let xp = 0;
+    for (const a of mine) {
+      if (a.achieved !== 1) continue;
+      got++;
+      const percent = percents[a.apiname] ?? null;
+      const tier = tierFor(percent);
+      xp += tier.xp;
+      byTier[tier.key]++;
+      unlocked.push({
+        appid: g.appid,
+        gameName: g.name,
+        apiname: a.apiname,
+        name: a.name || a.apiname,
+        description: a.description || "",
+        percent,
+        unlocktime: a.unlocktime,
+        xp: tier.xp,
+      });
+    }
+    const completed = got === mine.length;
+    if (completed) xp = Math.round(xp * (1 + COMPLETION_BONUS));
+    return {
+      appid: g.appid,
+      name: g.name,
+      playtimeMinutes: g.playtime_forever,
+      lastPlayed: g.rtime_last_played ?? 0,
+      total: mine.length,
+      unlocked: got,
+      pct: Math.floor((got / mine.length) * 100),
+      xp,
+      completed,
+    };
+  });
+
+  const games = results.filter((g): g is GameSummary => g !== null);
+  const totalXp = games.reduce((s, g) => s + g.xp, 0);
+  const withPct = unlocked.filter((u) => u.percent !== null);
+  const avgRarity = withPct.length ? withPct.reduce((s, u) => s + (u.percent ?? 0), 0) / withPct.length : null;
+
+  return {
+    player,
+    isPrivate: false,
+    games,
+    totals: {
+      unlocked: unlocked.length,
+      achievements: games.reduce((s, g) => s + g.total, 0),
+      completed: games.filter((g) => g.completed).length,
+      started: games.filter((g) => g.unlocked > 0).length,
+      xp: totalXp,
+      avgRarity,
+      byTier,
+    },
+    level: levelFromXp(totalXp),
+    unlocked,
+    truncated,
+  };
+}
+
+/** Añade los iconos (del esquema de cada juego) a una lista corta de logros. */
+export async function withIcons(items: UnlockedRef[]): Promise<UnlockedRef[]> {
+  const appids = [...new Set(items.map((i) => i.appid))];
+  const schemas = new Map(await Promise.all(appids.map(async (id) => [id, await getSchema(id)] as const)));
+  return items.map((i) => {
+    const s = schemas.get(i.appid)?.find((a) => a.name === i.apiname);
+    return s ? { ...i, icon: s.icon, name: s.displayName || i.name, description: s.description || i.description } : i;
+  });
+}
+
+export function rarest(p: Profile, n: number): UnlockedRef[] {
+  return [...p.unlocked].filter((u) => u.percent !== null).sort((a, b) => (a.percent ?? 100) - (b.percent ?? 100)).slice(0, n);
+}
+
+export function recent(p: Profile, n: number): UnlockedRef[] {
+  return [...p.unlocked].sort((a, b) => b.unlocktime - a.unlocktime).slice(0, n);
+}
