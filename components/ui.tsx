@@ -17,7 +17,7 @@ export function TierChip({ percent }: { percent: number | null }) {
 }
 
 export function Cover({ appid, name }: { appid: number; name: string }) {
-  const real = appid < 900000; // los juegos del modo demo no tienen portada
+  const real = appid < 990000000; // los juegos del modo demo (IDs 990000001+) no tienen portada
   return (
     <div className="cover">
       <div className="fallback">{name}</div>

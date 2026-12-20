@@ -24,7 +24,7 @@ interface DemoGame {
 
 const GAMES: DemoGame[] = [
   {
-    appid: 900001,
+    appid: 990000001,
     name: "Ecos del Abismo",
     playtimeHours: 112,
     lastPlayedDaysAgo: 0,
@@ -44,7 +44,7 @@ const GAMES: DemoGame[] = [
     ],
   },
   {
-    appid: 900002,
+    appid: 990000002,
     name: "Neón Drift",
     playtimeHours: 46,
     lastPlayedDaysAgo: 1,
@@ -61,7 +61,7 @@ const GAMES: DemoGame[] = [
     ],
   },
   {
-    appid: 900003,
+    appid: 990000003,
     name: "La Torre Silente",
     playtimeHours: 31,
     lastPlayedDaysAgo: 12,
@@ -77,7 +77,7 @@ const GAMES: DemoGame[] = [
     ],
   },
   {
-    appid: 900004,
+    appid: 990000004,
     name: "Granja Estelar",
     playtimeHours: 204,
     lastPlayedDaysAgo: 3,
@@ -95,7 +95,7 @@ const GAMES: DemoGame[] = [
     ],
   },
   {
-    appid: 900005,
+    appid: 990000005,
     name: "Último Bastión",
     playtimeHours: 18,
     lastPlayedDaysAgo: 40,
@@ -109,7 +109,7 @@ const GAMES: DemoGame[] = [
     ],
   },
   {
-    appid: 900006,
+    appid: 990000006,
     name: "Pequeños Pasos",
     playtimeHours: 9,
     lastPlayedDaysAgo: 90,
