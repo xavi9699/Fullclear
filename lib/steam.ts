@@ -240,7 +240,8 @@ export async function getGameAchievements(steamid: string, appid: number): Promi
  */
 export function headerImages(appid: number): string[] {
   return [
-    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`,
     `/api/portada/${appid}`,
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`,
   ];
 }

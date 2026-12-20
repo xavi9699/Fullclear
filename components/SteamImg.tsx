@@ -22,6 +22,7 @@ export function SteamImg({ sources, fallback = null }: { sources: string[]; fall
     probe.onerror = () => {
       if (!cancelled) setI((n) => n + 1);
     };
+    probe.referrerPolicy = "no-referrer";
     probe.src = img.currentSrc;
     return () => {
       cancelled = true;
@@ -37,6 +38,7 @@ export function SteamImg({ sources, fallback = null }: { sources: string[]; fall
       alt=""
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
       onError={() => setI((n) => n + 1)}
     />
   );

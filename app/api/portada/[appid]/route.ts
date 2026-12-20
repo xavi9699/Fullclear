@@ -17,6 +17,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ appid: 
     if (res.ok) url = ((await res.json()) as Details)?.[appid]?.data?.header_image;
   } catch {}
 
-  if (!url) url = `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`;
-  return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "public, max-age=86400, s-maxage=604800" } });
+  if (url) {
+    // Dirección exacta confirmada por la tienda: se puede guardar en caché una semana.
+    return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "public, max-age=86400, s-maxage=604800" } });
+  }
+  // La tienda no respondió (por ejemplo, por exceso de peticiones): dirección genérica y caché corta.
+  return NextResponse.redirect(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`, {
+    status: 302,
+    headers: { "Cache-Control": "public, max-age=300, s-maxage=300" },
+  });
 }
