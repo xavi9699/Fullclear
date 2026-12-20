@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/Header";
+import { AchievementRain, RainToggle } from "@/components/AchievementRain";
 
 export const metadata: Metadata = {
   title: { default: "FullClear", template: "%s · FullClear" },
@@ -20,14 +21,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <Header />
-        {children}
-        <footer className="site-footer">
-          <div className="container">
-            <span>FullClear v0.1 · No está afiliado a Valve ni a Steam.</span>
-            <span>Datos de logros proporcionados por la API web de Steam.</span>
-          </div>
-        </footer>
+        <AchievementRain />
+        <div className="shell">
+          <Header />
+          {children}
+          <footer className="site-footer">
+            <div className="container">
+              <span>FullClear v0.1 · No está afiliado a Valve ni a Steam.</span>
+              <RainToggle />
+              <span>Datos de logros proporcionados por la API web de Steam.</span>
+            </div>
+          </footer>
+        </div>
       </body>
     </html>
   );
