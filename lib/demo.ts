@@ -179,7 +179,8 @@ export function demoPlayerAchievements(appid: number): RawPlayerAchievement[] | 
     return {
       apiname: apiname(appid, i),
       achieved: has ? 1 : 0,
-      unlocktime: has ? NOW() - (g.lastPlayedDaysAgo * 86400 + (g.unlocked - rank) * 50000) : 0,
+      // El logro más reciente de cada juego, 30 minutos antes de su última partida; los demás, espaciados ~14 h.
+      unlocktime: has ? NOW() - (g.lastPlayedDaysAgo * 86400 + (g.unlocked - 1 - rank) * 50000 + 1800) : 0,
       name: a.name,
       description: a.description,
     };

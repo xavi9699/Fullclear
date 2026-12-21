@@ -17,7 +17,12 @@ Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con 
 
 - **Base de datos** (PostgreSQL en Neon, región Frankfurt): guarda los usuarios que inician sesión, un resumen de sus estadísticas y los logros marcados a mano, que ahora se ven desde cualquier dispositivo. Las tablas se crean solas la primera vez. Si la base de datos falla, la web sigue funcionando sin ella.
 - **Tarjeta para compartir**: al pegar el enlace de un perfil (`/u/…`) en Discord, WhatsApp, X o Telegram aparece una imagen con el avatar, nivel, rango, estadísticas y los logros más raros. En el perfil propio hay un botón «Compartir mi perfil» con vista previa, copiar enlace y descargar imagen.
-- **Borrar mis datos**: enlace al final del perfil propio (derecho de supresión del RGPD).
+- **Misiones diarias**: tres al día (fácil, media y difícil), elegidas al azar de un catálogo y comprobadas con la fecha real de cada logro en Steam. Dan XP extra que suma al nivel. Completar las tres mantiene la **racha**, que multiplica la XP de las misiones (+10 % por día, hasta ×1,5). Se renuevan a medianoche, hora de España. Código en `lib/missions.ts`.
+- **XP diaria** guardada en la tabla `xp_daily` (base para el ranking mensual) y **gráfica de actividad** de las últimas 12 semanas en el perfil.
+- **Casi completados** en el inicio y **siguientes logros recomendados** en cada juego (los pendientes que más jugadores tienen).
+- **Vitrina personalizable**: estrella ☆ para destacar hasta 6 logros y botón para fijar hasta 8 juegos arriba de la vitrina.
+- **Ajustes** (`/ajustes`): aparecer o no en el ranking, lluvia de logros guardada en la cuenta, gestionar destacados y juegos fijados, y borrar tus datos (derecho de supresión del RGPD).
+- **Contador de cazadores** en la portada (se muestra a partir de 10 usuarios registrados).
 
 ## Publicarla en internet (gratis, unos 15 minutos)
 

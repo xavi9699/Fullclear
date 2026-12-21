@@ -4,6 +4,10 @@ import { after } from "next/server";
 import { recordStats } from "@/lib/snapshot";
 import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
+import { syncMissions } from "@/lib/missions";
+import { ensureUser, getUser, hasDb } from "@/lib/db";
+import { levelFromXp } from "@/lib/xp";
+import { MissionsCard } from "@/components/MissionsCard";
 import { SteamUnavailableError } from "@/lib/steam";
 import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
 import { LevelCard } from "@/components/LevelCard";
@@ -26,19 +30,37 @@ export default async function Inicio() {
   if (!me) redirect("/");
   const profile = await getProfile(me);
   if (!profile) throw new SteamUnavailableError();
-  // Guarda el resumen en la base de datos después de enviar la página (no retrasa la carga).
-  after(() => recordStats(profile, true));
-  const { player, totals, level, games } = profile;
+  const { player, totals, games } = profile;
+  const readable = !profile.isPrivate && games.length > 0;
 
+  // Misiones del día. Las sesiones iniciadas antes de existir la base de datos se dan de alta aquí.
+  let account = profile.account;
+  if (readable && hasDb() && !account) {
+    await ensureUser(me, player.personaname, player.avatarfull);
+    account = await getUser(me);
+  }
+  const missions = readable ? await syncMissions(profile, account) : null;
+  const awarded = missions?.newlyAwarded ?? 0;
+  const level = awarded > 0 ? levelFromXp(profile.level.totalXp + awarded) : profile.level;
+
+  // Guarda el resumen y la XP del día después de enviar la página (no retrasa la carga).
+  after(() => recordStats(profile, true, awarded));
+
+  // «Continúa cazando» no repite los que ya salen en «Casi completados».
   const hunting = games
-    .filter((g) => !g.completed && g.unlocked > 0)
+    .filter((g) => !g.completed && g.unlocked > 0 && g.total - g.unlocked > 3)
     .sort((a, b) => b.lastPlayed - a.lastPlayed)
     .slice(0, 3);
-  const close = games.filter((g) => !g.completed && g.total - g.unlocked <= 3 && g.unlocked > 0).sort((a, b) => b.pct - a.pct)[0];
+  const almost = games
+    .filter((g) => !g.completed && g.unlocked > 0 && g.total - g.unlocked <= 3)
+    .sort((a, b) => a.total - a.unlocked - (b.total - b.unlocked) || b.lastPlayed - a.lastPlayed)
+    .slice(0, 4);
+  const close = almost[0];
   const latest = await withIcons(recent(profile, 5));
   const dayAgo = Math.floor(Date.now() / 1000) - 86400;
   const recentUnlocks = profile.unlocked.filter((u) => u.unlocktime >= dayAgo);
-  const recentXp = recentUnlocks.reduce((sum, u) => sum + u.xp, 0);
+  const missionXpToday = missions?.missions.filter((m) => m.done).reduce((s, m) => s + m.reward, 0) ?? 0;
+  const recentXp = recentUnlocks.reduce((sum, u) => sum + u.xp, 0) + (missions?.persistent ? missionXpToday : 0);
 
   return (
     <main className="page container">
@@ -55,6 +77,8 @@ export default async function Inicio() {
       </section>
 
       <LevelCard level={level} recentXp={recentXp} recentCount={recentUnlocks.length} />
+
+      {missions && <MissionsCard view={missions} />}
 
       {profile.incomplete && (
         <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
@@ -75,7 +99,33 @@ export default async function Inicio() {
 
           <div className="split">
             <section className="main">
-              <div className="row-between">
+              {almost.length > 0 && (
+                <>
+                  <div className="row-between">
+                    <h2 className="section-title">Casi completados</h2>
+                    <span className="muted" style={{ fontSize: 13 }}>A un paso del 100 %</span>
+                  </div>
+                  <div className="games">
+                    {almost.map((g) => {
+                      const left = g.total - g.unlocked;
+                      return (
+                        <Link key={g.appid} href={`/juego/${g.appid}`} className="card game-card almost">
+                          <Cover appid={g.appid} name={g.name} />
+                          <div className="game-body">
+                            <span className="game-name">{g.name}</span>
+                            <Track pct={g.pct} />
+                            <span style={{ fontSize: 13, color: "var(--gold)", fontWeight: 600 }}>
+                              {left === 1 ? "¡Te falta 1 logro!" : `Te faltan ${left} logros`}
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              <div className="row-between" style={almost.length > 0 ? { marginTop: 16 } : undefined}>
                 <h2 className="section-title">Continúa cazando</h2>
                 <Link href="/biblioteca" style={{ fontSize: 14 }}>Ver biblioteca</Link>
               </div>
@@ -117,12 +167,6 @@ export default async function Inicio() {
 
             <aside className="side">
               <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <h2 style={{ fontSize: 20 }}>Misiones diarias</h2>
-                <p className="muted" style={{ fontSize: 14 }}>
-                  Llegan en la versión 0.2: «consigue 1 logro», «consigue un logro raro»… con rachas y multiplicadores de XP.
-                </p>
-              </section>
-              <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <h2 style={{ fontSize: 20 }}>Cómo se calcula tu XP</h2>
                 <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, display: "flex", flexDirection: "column", gap: 4 }}>
                   <li><span style={{ color: "#9AA3B2" }}>Común</span> (más del 50 %): 10 XP</li>
@@ -131,6 +175,7 @@ export default async function Inicio() {
                   <li><span style={{ color: "#A77BE6" }}>Épico</span> (1–5 %): 150 XP</li>
                   <li><span style={{ color: "#D9B25F" }}>Legendario</span> (menos del 1 %): 400 XP</li>
                   <li>Juego al 100 %: +25 % de su XP</li>
+                  <li>Misiones diarias: de 50 a 500 XP, más con racha</li>
                 </ul>
               </section>
               {profile.truncated && (

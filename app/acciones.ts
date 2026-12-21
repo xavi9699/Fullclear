@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSteamId, SESSION_COOKIE } from "@/lib/session";
 import { getPlayer, tags } from "@/lib/steam";
-import { deleteUser, ensureUser, setManualMarks } from "@/lib/db";
+import { deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+import { getOwnedGames } from "@/lib/steam";
 
 /**
  * «Sincronizar ahora»: borra la copia guardada de los logros de un juego (y de la lista de juegos)
@@ -48,4 +49,52 @@ export async function borrarMisDatos(): Promise<void> {
   if (me) await deleteUser(me);
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/?borrado=1");
+}
+
+/**
+ * «Comprobar ahora» de las misiones: vuelve a pedir a Steam la lista de juegos y los logros
+ * de los juegos jugados en los últimos 3 días (no de toda la biblioteca, para no gastar consultas).
+ */
+export async function comprobarMisiones(): Promise<{ ok: boolean }> {
+  const me = await getSessionSteamId();
+  if (!me) return { ok: false };
+  updateTag(tags.owned(me));
+  const games = await getOwnedGames(me).catch(() => []);
+  const since = Math.floor(Date.now() / 1000) - 3 * 86400;
+  for (const g of games) if ((g.rtime_last_played ?? 0) >= since) updateTag(tags.game(me, g.appid));
+  return { ok: true };
+}
+
+async function ensureMe(me: string) {
+  const player = await getPlayer(me).catch(() => null);
+  await ensureUser(me, player?.personaname ?? me, player?.avatarfull ?? "");
+}
+
+/** Añade o quita un logro de tus destacados (máximo 6). */
+export async function destacarLogro(appid: number, apiname: string, on: boolean): Promise<{ ok: boolean; full?: boolean }> {
+  const me = await getSessionSteamId();
+  if (!me || !Number.isInteger(appid) || appid <= 0 || !apiname || apiname.length > 200) return { ok: false };
+  await ensureMe(me);
+  const ok = await setFeatured(me, appid, apiname, on);
+  return ok ? { ok: true } : { ok: false, full: on };
+}
+
+/** Fija o quita un juego de la parte de arriba de tu vitrina (máximo 8). */
+export async function fijarJuego(appid: number, on: boolean): Promise<{ ok: boolean; full?: boolean }> {
+  const me = await getSessionSteamId();
+  if (!me || !Number.isInteger(appid) || appid <= 0) return { ok: false };
+  await ensureMe(me);
+  const ok = await setPinned(me, appid, on);
+  return ok ? { ok: true } : { ok: false, full: on };
+}
+
+/** Guarda tus preferencias (aparecer en el ranking, lluvia de logros). */
+export async function guardarPreferencias(prefs: { hideInRanking?: boolean; rain?: boolean }): Promise<{ ok: boolean }> {
+  const me = await getSessionSteamId();
+  if (!me) return { ok: false };
+  await ensureMe(me);
+  const clean: { hideInRanking?: boolean; rain?: boolean } = {};
+  if (typeof prefs.hideInRanking === "boolean") clean.hideInRanking = prefs.hideInRanking;
+  if (typeof prefs.rain === "boolean") clean.rain = prefs.rain;
+  return { ok: await setPreferences(me, clean) };
 }

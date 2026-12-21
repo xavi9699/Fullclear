@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { after } from "next/server";
-import { recordStats } from "@/lib/snapshot";
+import { featuredFor, recordStats } from "@/lib/snapshot";
+import { ActivityChart } from "@/components/ActivityChart";
 import type { Metadata } from "next";
-import { getProfile, rarest, withIcons } from "@/lib/profile";
+import { getProfile } from "@/lib/profile";
 import { isSteamId64, resolveSteamId } from "@/lib/steam";
 import { getSessionSteamId } from "@/lib/session";
 import { rankFor, roman } from "@/lib/xp";
@@ -14,8 +15,7 @@ import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
 import { ShareProfile } from "@/components/ShareProfile";
-import { DeleteData } from "@/components/DeleteData";
-import { hasDb } from "@/lib/db";
+import { getPinned, hasDb } from "@/lib/db";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -47,7 +47,10 @@ export default async function Perfil({ params }: Props) {
   const [profile, me] = await Promise.all([getProfile(id), getSessionSteamId()]);
   if (!profile) notFound();
   const { player, totals, level } = profile;
-  const featured = await withIcons(rarest(profile, 6));
+  const [{ items: featured, chosen }, pinned] = await Promise.all([
+    featuredFor(profile, 6),
+    profile.account ? getPinned(id) : Promise.resolve([] as number[]),
+  ]);
   const isMe = me === id;
   // Guarda el resumen en la base de datos después de enviar la página (no retrasa la carga).
   after(() => recordStats(profile, isMe));
@@ -105,8 +108,12 @@ export default async function Perfil({ params }: Props) {
             {featured.length > 0 && (
               <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <div className="row-between">
-                  <h2 className="section-title">Logros más raros</h2>
-                  <span className="muted" style={{ fontSize: 13 }}>En la v0.2 podrás elegir los tuyos</span>
+                  <h2 className="section-title">{chosen ? "Logros destacados" : "Logros más raros"}</h2>
+                  {isMe && (
+                    <span className="muted" style={{ fontSize: 13 }}>
+                      {chosen ? "Los eliges tú con la estrella de cada logro" : "Elige los tuyos con la estrella ☆ en cada juego"}
+                    </span>
+                  )}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 16 }}>
                   {featured.map((a) => (
@@ -121,15 +128,17 @@ export default async function Perfil({ params }: Props) {
               </section>
             )}
 
+            <ActivityChart unlocked={profile.unlocked} />
+
             <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <h2 className="section-title">Vitrina</h2>
-              <LibraryGrid games={profile.games} linkSuffix={isMe ? "" : `?u=${id}`} />
+              <LibraryGrid games={profile.games} linkSuffix={isMe ? "" : `?u=${id}`} pinned={pinned} />
             </section>
           </>
         )}
         {isMe && hasDb() && (
           <div style={{ display: "flex", justifyContent: "flex-end", borderTop: "1px solid var(--line-soft)", paddingTop: 18 }}>
-            <DeleteData />
+            <Link href="/ajustes" className="muted" style={{ fontSize: 13 }}>Personalizar mi perfil en Ajustes</Link>
           </div>
         )}
       </main>

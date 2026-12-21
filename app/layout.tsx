@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { AchievementRain, RainToggle } from "@/components/AchievementRain";
+import { getSessionSteamId } from "@/lib/session";
+import { getUser } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: { default: "FullClear", template: "%s · FullClear" },
@@ -11,7 +13,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const me = await getSessionSteamId();
+  const rainPref = me ? ((await getUser(me))?.rain ?? null) : null;
   return (
     <html lang="es-ES">
       <head>
@@ -23,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <AchievementRain />
+        <AchievementRain accountPref={rainPref} />
         <div className="shell">
           <Header />
           {children}
@@ -32,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span>FullClear v0.2 · No está afiliado a Valve ni a Steam.</span>
               <span style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
                 <a href="/privacidad">Privacidad y aviso legal</a>
-                <RainToggle />
+                <RainToggle accountPref={rainPref} loggedIn={Boolean(me)} />
               </span>
               <span>Datos de logros proporcionados por la API web de Steam.</span>
             </div>

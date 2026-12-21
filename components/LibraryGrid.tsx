@@ -8,7 +8,7 @@ import { Cover, Ring } from "./ui";
 type Filter = "todos" | "progreso" | "completados" | "sinEmpezar";
 type Sort = "reciente" | "porcentaje" | "horas" | "nombre";
 
-export function LibraryGrid({ games, linkSuffix = "" }: { games: GameSummary[]; linkSuffix?: string }) {
+export function LibraryGrid({ games, linkSuffix = "", pinned = [] }: { games: GameSummary[]; linkSuffix?: string; pinned?: number[] }) {
   const [filter, setFilter] = useState<Filter>("todos");
   const [sort, setSort] = useState<Sort>("reciente");
   const [q, setQ] = useState("");
@@ -38,8 +38,14 @@ export function LibraryGrid({ games, linkSuffix = "" }: { games: GameSummary[]; 
       horas: (a, b) => b.playtimeMinutes - a.playtimeMinutes,
       nombre: (a, b) => a.name.localeCompare(b.name, "es"),
     };
-    return out.sort(by[sort]);
-  }, [games, filter, sort, q]);
+    out.sort(by[sort]);
+    // Los juegos fijados van siempre primero, en el orden en que se fijaron.
+    if (pinned.length > 0) {
+      const rank = (g: GameSummary) => (pinned.includes(g.appid) ? pinned.indexOf(g.appid) : Infinity);
+      out.sort((a, b) => rank(a) - rank(b));
+    }
+    return out;
+  }, [games, filter, sort, q, pinned]);
 
   const tabs: [Filter, string][] = [
     ["todos", "Todos"],
@@ -73,7 +79,15 @@ export function LibraryGrid({ games, linkSuffix = "" }: { games: GameSummary[]; 
         <div className="games">
           {list.map((g) => (
             <Link key={g.appid} href={`/juego/${g.appid}${linkSuffix}`} className={`card game-card${g.completed ? " done" : ""}`}>
-              <Cover appid={g.appid} name={g.name} done={g.completed} />
+              <div style={{ position: "relative" }}>
+                <Cover appid={g.appid} name={g.name} done={g.completed} />
+                {pinned.includes(g.appid) && (
+                  <span className="pin-badge">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z" stroke="currentColor" strokeWidth="2" /></svg>
+                    Fijado
+                  </span>
+                )}
+              </div>
               <div className="game-body" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Ring pct={g.pct} done={g.completed} />
                 <span style={{ flex: 1, minWidth: 0 }}>

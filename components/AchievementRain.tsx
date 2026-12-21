@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { guardarPreferencias } from "@/app/acciones";
 
 // Lluvia de mini logros en el fondo de la web.
 // Las posiciones salen de un generador con semilla fija, así el servidor y el navegador
@@ -55,19 +56,28 @@ const DROPS = (() => {
   });
 })();
 
-export function AchievementRain() {
-  const [on, setOn] = useState(true);
+/**
+ * `accountPref`: preferencia guardada en la cuenta (si hay sesión y base de datos). Manda sobre la del navegador.
+ */
+export function AchievementRain({ accountPref = null }: { accountPref?: boolean | null }) {
+  const [on, setOn] = useState(accountPref ?? true);
 
   useEffect(() => {
     const read = () => {
       try {
+        if (accountPref !== null) localStorage.setItem(STORAGE_KEY, accountPref ? "on" : "off");
         setOn(localStorage.getItem(STORAGE_KEY) !== "off");
       } catch {}
     };
     read();
-    window.addEventListener(RAIN_EVENT, read);
-    return () => window.removeEventListener(RAIN_EVENT, read);
-  }, []);
+    const onChange = () => {
+      try {
+        setOn(localStorage.getItem(STORAGE_KEY) !== "off");
+      } catch {}
+    };
+    window.addEventListener(RAIN_EVENT, onChange);
+    return () => window.removeEventListener(RAIN_EVENT, onChange);
+  }, [accountPref]);
 
   if (!on) return null;
   return (
@@ -107,24 +117,36 @@ export function AchievementRain() {
   );
 }
 
+/** Cambia la lluvia y avisa a la página (y a la cuenta, si hay sesión). */
+export function setRain(on: boolean, saveToAccount: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
+  } catch {}
+  window.dispatchEvent(new Event(RAIN_EVENT));
+  if (saveToAccount) guardarPreferencias({ rain: on }).catch(() => {});
+}
+
 /** Botón del pie de página para activar o desactivar la lluvia. */
-export function RainToggle() {
-  const [on, setOn] = useState(true);
+export function RainToggle({ accountPref = null, loggedIn = false }: { accountPref?: boolean | null; loggedIn?: boolean }) {
+  const [on, setOn] = useState(accountPref ?? true);
   useEffect(() => {
-    try {
-      setOn(localStorage.getItem(STORAGE_KEY) !== "off");
-    } catch {}
+    const read = () => {
+      try {
+        setOn(localStorage.getItem(STORAGE_KEY) !== "off");
+      } catch {}
+    };
+    read();
+    window.addEventListener(RAIN_EVENT, read);
+    return () => window.removeEventListener(RAIN_EVENT, read);
   }, []);
-  function toggle() {
-    const next = !on;
-    setOn(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next ? "on" : "off");
-    } catch {}
-    window.dispatchEvent(new Event(RAIN_EVENT));
-  }
   return (
-    <button type="button" className="linkish" style={{ color: "var(--muted)", fontSize: 13 }} onClick={toggle} aria-pressed={on}>
+    <button
+      type="button"
+      className="linkish"
+      style={{ color: "var(--muted)", fontSize: 13 }}
+      onClick={() => setRain(!on, loggedIn)}
+      aria-pressed={on}
+    >
       Lluvia de logros: {on ? "activada" : "desactivada"}
     </button>
   );

@@ -23,6 +23,7 @@ export async function GET() {
     baseDeDatos: {
       configurada: hasDb(),
       funciona: hasDb() ? (await countUsers()) !== null : null,
+      usuariosRegistrados: hasDb() ? await countUsers() : null,
       tuResumenGuardado: hasDb() ? Boolean((await getUser(me))?.stats_updated_at) : null,
     },
   };

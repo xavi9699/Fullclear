@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { getSessionSteamId } from "@/lib/session";
 import { LogoMark } from "@/components/Logo";
+import { countUsers } from "@/lib/db";
+import { num } from "@/lib/format";
 
 export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string; borrado?: string }> }) {
   if (await getSessionSteamId()) redirect("/inicio");
   const { error, borrado } = await searchParams;
+  const hunters = await countUsers();
 
   return (
     <main className="page container" style={{ gap: 48 }}>
@@ -23,6 +26,12 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", marginTop: 6 }}>
           <a className="btn btn-gold" href="/api/auth/steam" style={{ height: 50, padding: "0 24px", fontSize: 15 }}>Entrar con Steam</a>
         </div>
+        {hunters !== null && hunters >= 10 && (
+          <p className="hunters" role="status">
+            <span className="loading-dot" aria-hidden="true" />
+            Ya somos <b>{num(hunters)} cazadores</b> en FullClear
+          </p>
+        )}
         <p className="muted" style={{ fontSize: 13, maxWidth: 560 }}>
           El inicio de sesión se hace en la web oficial de Steam. FullClear nunca ve tu contraseña: solo recibe tu identificador público.
         </p>

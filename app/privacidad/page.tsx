@@ -59,11 +59,14 @@ export default function Privacidad() {
             logros legendarios, rareza media y tus tres logros más raros. Sirve para la tarjeta de compartir y, en el futuro,
             para el ranking.
           </li>
-          <li>Los logros que marcas a mano.</li>
+          <li>Tu XP de cada día (para tu gráfica de progreso y los rankings mensuales).</li>
+          <li>Tus misiones diarias, cuáles has completado, la XP que te han dado y tu racha.</li>
+          <li>Los logros que marcas a mano, tus logros destacados y los juegos que fijas en tu vitrina.</li>
+          <li>Tus preferencias: aparecer o no en el ranking y la lluvia de logros.</li>
           <li>Las fechas de alta y de tu último inicio de sesión.</li>
         </ul>
         <p>
-          Los guardamos mientras tengas cuenta. Puedes borrarlo todo en cualquier momento desde tu perfil, con el enlace
+          Los guardamos mientras tengas cuenta. Puedes borrarlo todo en cualquier momento desde <b>Ajustes</b>, con el enlace
           «Borrar mis datos de FullClear». No guardamos tu lista completa de juegos ni tu historial de logros: eso se
           consulta a Steam cada vez. De esas consultas solo se conservan copias temporales para no repetirlas: 5 minutos
           para tus logros, 10 minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
@@ -80,7 +83,8 @@ export default function Privacidad() {
             web funcione, por eso no pedimos consentimiento para ella. Se borra al pulsar «Salir».
           </li>
           <li>
-            <b>Almacenamiento local</b>: tu preferencia de la lluvia de logros se guarda solo en tu navegador. No nos llega.
+            <b>Almacenamiento local</b>: tu preferencia de la lluvia de logros también se guarda en tu navegador, para
+            aplicarla antes de que cargue la página.
           </li>
         </ul>
         <p>No usamos cookies de análisis, publicidad ni seguimiento.</p>

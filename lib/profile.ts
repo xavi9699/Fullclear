@@ -10,6 +10,7 @@ import {
   type PlayerSummary,
 } from "./steam";
 import { COMPLETION_BONUS, levelFromXp, tierFor, type LevelInfo, type TierKey } from "./xp";
+import { getUser, type UserRow } from "./db";
 
 export interface GameSummary {
   appid: number;
@@ -46,7 +47,10 @@ export interface Profile {
     achievements: number;
     completed: number;
     started: number;
+    /** XP total: la de los logros más la de las misiones. */
     xp: number;
+    achievementXp: number;
+    missionXp: number;
     avgRarity: number | null;
     byTier: Record<TierKey, number>;
   };
@@ -56,6 +60,8 @@ export interface Profile {
   truncated: boolean;
   /** true si Steam iba lento y algunos juegos no se han podido leer a tiempo. */
   incomplete: boolean;
+  /** Cuenta de FullClear (si el jugador se ha registrado y hay base de datos). */
+  account: UserRow | null;
 }
 
 /** Máximo de juegos que se analizan por perfil (los más jugados primero). */
@@ -78,7 +84,7 @@ async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Prom
 }
 
 export async function getProfile(steamid: string): Promise<Profile | null> {
-  const player = await getPlayer(steamid);
+  const [player, account] = await Promise.all([getPlayer(steamid), getUser(steamid)]);
   if (!player) return null;
 
   const byTier: Record<TierKey, number> = { legendario: 0, epico: 0, raro: 0, pocoComun: 0, comun: 0 };
@@ -87,11 +93,12 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     isPrivate: true,
     ownedCount: 0,
     games: [],
-    totals: { unlocked: 0, achievements: 0, completed: 0, started: 0, xp: 0, avgRarity: null, byTier },
+    totals: { unlocked: 0, achievements: 0, completed: 0, started: 0, xp: 0, achievementXp: 0, missionXp: 0, avgRarity: null, byTier },
     level: levelFromXp(0),
     unlocked: [],
     truncated: false,
     incomplete: false,
+    account,
   };
   if (player.communityvisibilitystate !== 3) return empty;
 
@@ -153,7 +160,9 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   });
 
   const games = results.filter((g): g is GameSummary => g !== null);
-  const totalXp = games.reduce((s, g) => s + g.xp, 0);
+  const achievementXp = games.reduce((s, g) => s + g.xp, 0);
+  const missionXp = account?.mission_xp ?? 0;
+  const totalXp = achievementXp + missionXp;
   const withPct = unlocked.filter((u) => u.percent !== null);
   const avgRarity = withPct.length ? withPct.reduce((s, u) => s + (u.percent ?? 0), 0) / withPct.length : null;
 
@@ -168,6 +177,8 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
       completed: games.filter((g) => g.completed).length,
       started: games.filter((g) => g.unlocked > 0).length,
       xp: totalXp,
+      achievementXp,
+      missionXp,
       avgRarity,
       byTier,
     },
@@ -175,6 +186,7 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     unlocked,
     truncated,
     incomplete,
+    account,
   };
 }
 

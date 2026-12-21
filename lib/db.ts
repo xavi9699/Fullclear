@@ -65,6 +65,50 @@ async function ensureSchema(): Promise<void> {
           created_at  timestamptz NOT NULL DEFAULT now(),
           PRIMARY KEY (steamid, appid, apiname)
         )`;
+      // v0.2: misiones, rachas y preferencias
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS mission_xp integer NOT NULL DEFAULT 0`;
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS streak integer NOT NULL DEFAULT 0`;
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_streak integer NOT NULL DEFAULT 0`;
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_day date`;
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS rain boolean`;
+      // XP de cada día (para el ranking mensual y la gráfica de progreso)
+      await db`
+        CREATE TABLE IF NOT EXISTS xp_daily (
+          steamid      text NOT NULL REFERENCES users (steamid) ON DELETE CASCADE,
+          day          date NOT NULL,
+          total_xp     integer NOT NULL,
+          ach_xp       integer NOT NULL,
+          mission_xp   integer NOT NULL,
+          unlocked     integer NOT NULL,
+          updated_at   timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (steamid, day)
+        )`;
+      // Misiones de cada día
+      await db`
+        CREATE TABLE IF NOT EXISTS mission_days (
+          steamid      text NOT NULL REFERENCES users (steamid) ON DELETE CASCADE,
+          day          date NOT NULL,
+          missions     jsonb NOT NULL,
+          completed    text[] NOT NULL DEFAULT '{}',
+          xp_awarded   integer NOT NULL DEFAULT 0,
+          PRIMARY KEY (steamid, day)
+        )`;
+      // Vitrina personalizada
+      await db`
+        CREATE TABLE IF NOT EXISTS featured_achievements (
+          steamid    text NOT NULL REFERENCES users (steamid) ON DELETE CASCADE,
+          appid      integer NOT NULL,
+          apiname    text NOT NULL,
+          added_at   timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (steamid, appid, apiname)
+        )`;
+      await db`
+        CREATE TABLE IF NOT EXISTS pinned_games (
+          steamid    text NOT NULL REFERENCES users (steamid) ON DELETE CASCADE,
+          appid      integer NOT NULL,
+          added_at   timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (steamid, appid)
+        )`;
     })().catch((e) => {
       schemaReady = null; // se reintentará en la siguiente petición
       throw e;
@@ -111,6 +155,11 @@ export interface UserRow {
   featured: FeaturedAch[];
   stats_updated_at: Date | null;
   hide_in_ranking: boolean;
+  mission_xp: number;
+  streak: number;
+  best_streak: number;
+  last_streak_day: string | null;
+  rain: boolean | null;
 }
 
 /** Registra (o actualiza) al usuario cuando inicia sesión con Steam. */
@@ -218,6 +267,132 @@ export function setManualMarks(steamid: string, appid: number, apinames: string[
     } else {
       await db`DELETE FROM manual_marks WHERE steamid = ${steamid} AND appid = ${appid} AND apiname IN ${db(apinames)}`;
     }
+    return true;
+  });
+}
+
+/* ---------- XP diaria ---------- */
+
+export function recordDailyXp(steamid: string, day: string, achXp: number, missionXp: number, unlocked: number): Promise<boolean> {
+  return safe("recordDailyXp", false, async (db) => {
+    await db`
+      INSERT INTO xp_daily (steamid, day, total_xp, ach_xp, mission_xp, unlocked)
+      VALUES (${steamid}, ${day}, ${achXp + missionXp}, ${achXp}, ${missionXp}, ${unlocked})
+      ON CONFLICT (steamid, day) DO UPDATE SET
+        total_xp = EXCLUDED.total_xp, ach_xp = EXCLUDED.ach_xp, mission_xp = EXCLUDED.mission_xp,
+        unlocked = EXCLUDED.unlocked, updated_at = now()`;
+    return true;
+  });
+}
+
+/* ---------- Misiones ---------- */
+
+export interface MissionDayRow {
+  missions: unknown;
+  completed: string[];
+  xp_awarded: number;
+}
+
+/** Devuelve las misiones del día; si aún no existen, guarda las que se le pasan. */
+export function getOrCreateMissionDay(steamid: string, day: string, missions: unknown): Promise<MissionDayRow | null> {
+  return safe("getOrCreateMissionDay", null, async (db) => {
+    await db`
+      INSERT INTO mission_days (steamid, day, missions)
+      VALUES (${steamid}, ${day}, ${db.json(missions as postgres.JSONValue)})
+      ON CONFLICT (steamid, day) DO NOTHING`;
+    const rows = await db<MissionDayRow[]>`SELECT missions, completed, xp_awarded FROM mission_days WHERE steamid = ${steamid} AND day = ${day}`;
+    return rows[0] ?? null;
+  });
+}
+
+export interface AwardResult {
+  awarded: boolean;
+  streak: number;
+}
+
+/**
+ * Da la recompensa de una misión una sola vez (aunque lleguen dos peticiones a la vez).
+ * Si con ella se completan las tres del día, actualiza la racha.
+ */
+export function awardMission(steamid: string, day: string, missionId: string, xp: number, totalMissions: number): Promise<AwardResult> {
+  return safe("awardMission", { awarded: false, streak: 0 }, (db) =>
+    db.begin(async (tx) => {
+      const upd = await tx<{ completed: string[] }[]>`
+        UPDATE mission_days
+        SET completed = array_append(completed, ${missionId}), xp_awarded = xp_awarded + ${xp}
+        WHERE steamid = ${steamid} AND day = ${day} AND NOT (${missionId} = ANY(completed))
+        RETURNING completed`;
+      if (upd.length === 0) return { awarded: false, streak: 0 };
+      await tx`UPDATE users SET mission_xp = mission_xp + ${xp} WHERE steamid = ${steamid}`;
+      let streak = 0;
+      if (upd[0].completed.length >= totalMissions) {
+        const rows = await tx<{ streak: number }[]>`
+          UPDATE users SET
+            streak = CASE WHEN last_streak_day = (${day}::date - 1) THEN streak + 1
+                          WHEN last_streak_day = ${day}::date THEN streak
+                          ELSE 1 END,
+            last_streak_day = ${day}::date
+          WHERE steamid = ${steamid}
+          RETURNING streak`;
+        streak = rows[0]?.streak ?? 0;
+        await tx`UPDATE users SET best_streak = GREATEST(best_streak, streak) WHERE steamid = ${steamid}`;
+      }
+      return { awarded: true, streak };
+    }) as Promise<AwardResult>,
+  );
+}
+
+/* ---------- Vitrina personalizada ---------- */
+
+export const MAX_FEATURED = 6;
+export const MAX_PINNED = 8;
+
+export function getFeatured(steamid: string): Promise<{ appid: number; apiname: string }[]> {
+  return safe("getFeatured", [] as { appid: number; apiname: string }[], (db) =>
+    db<{ appid: number; apiname: string }[]>`
+      SELECT appid, apiname FROM featured_achievements WHERE steamid = ${steamid} ORDER BY added_at`.then((r) => [...r]),
+  );
+}
+
+/** Añade o quita un logro destacado. Devuelve false si ya hay el máximo. */
+export function setFeatured(steamid: string, appid: number, apiname: string, on: boolean): Promise<boolean> {
+  return safe("setFeatured", false, async (db) => {
+    if (!on) {
+      await db`DELETE FROM featured_achievements WHERE steamid = ${steamid} AND appid = ${appid} AND apiname = ${apiname}`;
+      return true;
+    }
+    const [{ n }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM featured_achievements WHERE steamid = ${steamid}`;
+    if (n >= MAX_FEATURED) return false;
+    await db`INSERT INTO featured_achievements (steamid, appid, apiname) VALUES (${steamid}, ${appid}, ${apiname}) ON CONFLICT DO NOTHING`;
+    return true;
+  });
+}
+
+export function getPinned(steamid: string): Promise<number[]> {
+  return safe("getPinned", [] as number[], (db) =>
+    db<{ appid: number }[]>`SELECT appid FROM pinned_games WHERE steamid = ${steamid} ORDER BY added_at`.then((r) => r.map((x) => x.appid)),
+  );
+}
+
+export function setPinned(steamid: string, appid: number, on: boolean): Promise<boolean> {
+  return safe("setPinned", false, async (db) => {
+    if (!on) {
+      await db`DELETE FROM pinned_games WHERE steamid = ${steamid} AND appid = ${appid}`;
+      return true;
+    }
+    const [{ n }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM pinned_games WHERE steamid = ${steamid}`;
+    if (n >= MAX_PINNED) return false;
+    await db`INSERT INTO pinned_games (steamid, appid) VALUES (${steamid}, ${appid}) ON CONFLICT DO NOTHING`;
+    return true;
+  });
+}
+
+/* ---------- Preferencias ---------- */
+
+export function setPreferences(steamid: string, prefs: { hideInRanking?: boolean; rain?: boolean }): Promise<boolean> {
+  return safe("setPreferences", false, async (db) => {
+    if (prefs.hideInRanking !== undefined) await db`UPDATE users SET hide_in_ranking = ${prefs.hideInRanking} WHERE steamid = ${steamid}`;
+    if (prefs.rain !== undefined) await db`UPDATE users SET rain = ${prefs.rain} WHERE steamid = ${steamid}`;
     return true;
   });
 }

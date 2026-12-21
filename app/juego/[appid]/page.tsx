@@ -5,9 +5,10 @@ import { getSessionSteamId } from "@/lib/session";
 import { getGameAchievements, getOwnedGames, getPlayer } from "@/lib/steam";
 import { COMPLETION_BONUS, TIERS, TIER_ORDER, tierFor } from "@/lib/xp";
 import { AchievementList } from "@/components/AchievementList";
-import { Cover, Track } from "@/components/ui";
 import { SyncButton } from "@/components/SyncButton";
-import { getManualMarks, hasDb } from "@/lib/db";
+import { getFeatured, getManualMarks, getPinned, hasDb } from "@/lib/db";
+import { PinButton } from "@/components/PinButton";
+import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
 import { hours, num } from "@/lib/format";
 
 type Props = { params: Promise<{ appid: string }>; searchParams: Promise<{ u?: string }> };
@@ -40,6 +41,8 @@ export default async function Juego(props: Props) {
   const name = game?.name ?? `Juego ${id}`;
   const isOwner = who === me;
   const serverMarks = hasDb() && isOwner ? await getManualMarks(who, id) : hasDb() ? [] : null;
+  const [featuredAll, pinned] = hasDb() && isOwner ? await Promise.all([getFeatured(who), getPinned(who)]) : [[], []];
+  const featuredHere = hasDb() && isOwner ? featuredAll.filter((f) => f.appid === id).map((f) => f.apiname) : null;
 
   if (!achievements) {
     return (
@@ -58,6 +61,12 @@ export default async function Juego(props: Props) {
   const xpAll = achievements.reduce((s, a) => s + tierFor(a.percent).xp, 0);
   const done = got.length === achievements.length;
   const bonus = Math.round(xpAll * COMPLETION_BONUS);
+
+  // Siguientes logros recomendados: los pendientes que más jugadores tienen (los más asequibles).
+  const recommended = achievements
+    .filter((a) => !a.achieved)
+    .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))
+    .slice(0, 3);
 
   const breakdown = TIER_ORDER.map((k) => {
     const all = achievements.filter((a) => tierFor(a.percent).key === k);
@@ -81,7 +90,12 @@ export default async function Juego(props: Props) {
                 {game ? `${hours(game.playtime_forever)} jugadas` : ""}
               </p>
             </div>
-            {isOwner && <SyncButton appid={id} />}
+            {isOwner && (
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
+                {hasDb() && <PinButton appid={id} initial={pinned.includes(id)} />}
+                <SyncButton appid={id} />
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="row-between" style={{ fontSize: 14 }}>
@@ -100,7 +114,39 @@ export default async function Juego(props: Props) {
 
       <div className="split">
         <section className="main">
-          <AchievementList achievements={achievements} storageKey={`fc:manual:${who}:${id}`} canMark={isOwner} serverMarks={serverMarks} />
+          {recommended.length > 0 && (
+            <section className="card recommend" aria-label="Siguientes logros recomendados">
+              <div className="row-between">
+                <h2 style={{ fontSize: 19 }}>{isOwner ? "A por el siguiente" : "Siguientes logros más asequibles"}</h2>
+                <span className="muted" style={{ fontSize: 12 }}>Los pendientes que más jugadores tienen</span>
+              </div>
+              {recommended.map((a) => {
+                const secret = a.hidden;
+                return (
+                  <div key={a.apiname} className="rec-row">
+                    <AchIcon src={a.icongray || a.icon} percent={a.percent} size={44} />
+                    <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                      <div className="strong">{secret ? "Logro secreto" : a.name}</div>
+                      <div className="muted" style={{ fontSize: 13 }}>
+                        {secret ? "Descripción oculta para evitar spoilers" : a.description || "Sin descripción."}
+                      </div>
+                    </div>
+                    <TierChip percent={a.percent} />
+                    <span className="muted" style={{ fontSize: 13, width: 120, textAlign: "right" }}>
+                      {a.percent === null ? "" : `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(a.percent)} % lo tiene`}
+                    </span>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+          <AchievementList
+            achievements={achievements}
+            storageKey={`fc:manual:${who}:${id}`}
+            canMark={isOwner}
+            serverMarks={serverMarks}
+            featured={featuredHere}
+          />
           {isOwner && (
             <p className="muted" style={{ fontSize: 13 }}>
               {serverMarks !== null ? "Los logros marcados a mano no dan XP y se guardan en tu cuenta, así que los verás desde cualquier dispositivo." : "Los logros marcados a mano no dan XP y por ahora solo se guardan en este navegador."} Cuando Steam confirme el logro, pasará a verificado solo.
@@ -122,7 +168,7 @@ export default async function Juego(props: Props) {
           </section>
           <section className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h2 style={{ fontSize: 20 }}>Foro del juego</h2>
-            <p className="muted" style={{ fontSize: 14 }}>En la versión 0.2 podrás preguntar cómo se consigue cada logro y compartir guías.</p>
+            <p className="muted" style={{ fontSize: 14 }}>Muy pronto podrás preguntar cómo se consigue cada logro y compartir guías con otros cazadores.</p>
           </section>
         </aside>
       </div>
