@@ -1,13 +1,18 @@
 import { redirect } from "next/navigation";
 import { getSessionSteamId } from "@/lib/session";
 import { LogoMark } from "@/components/Logo";
-import { countUsers } from "@/lib/db";
+import { countUsers, getActiveEvent, getUpcomingEvent } from "@/lib/db";
+import { madridDay } from "@/lib/time";
+import { eventDates, eventEnds, fmtMult } from "@/lib/events";
 import { num } from "@/lib/format";
 
 export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string; borrado?: string }> }) {
   if (await getSessionSteamId()) redirect("/inicio");
   const { error, borrado } = await searchParams;
   const hunters = await countUsers();
+  const today = madridDay();
+  const active = await getActiveEvent(today);
+  const upcoming = active ? null : await getUpcomingEvent(today, 7);
 
   return (
     <main className="page container" style={{ gap: 48 }}>
@@ -16,6 +21,16 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       )}
       {error === "login" && (
         <p className="notice" role="alert">No se pudo completar el inicio de sesión con Steam. Inténtalo de nuevo.</p>
+      )}
+      {(active || upcoming) && (
+        <p className="weekend-banner" role="status" style={{ justifyContent: "center", textAlign: "center" }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z" /></svg>
+          {active ? (
+            <span><b>¡{active.name}!</b> Las misiones dan {fmtMult(active.multiplier)} de XP {eventEnds(active)}. Entra y aprovéchalo.</span>
+          ) : upcoming ? (
+            <span><b>Próximo evento: {upcoming.name}.</b> Misiones a {fmtMult(upcoming.multiplier)} de XP {eventDates(upcoming)}.</span>
+          ) : null}
+        </p>
       )}
       <section style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 22, padding: "48px 0 16px" }}>
         <LogoMark size={84} />

@@ -5,7 +5,9 @@ import { recordStats } from "@/lib/snapshot";
 import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
 import { syncMissions } from "@/lib/missions";
-import { ensureUser, getUser, hasDb } from "@/lib/db";
+import { ensureUser, getUpcomingEvent, getUser, hasDb } from "@/lib/db";
+import { madridDay } from "@/lib/time";
+import { EventBanner } from "@/components/EventBanner";
 import { levelFromXp } from "@/lib/xp";
 import { MissionsCard } from "@/components/MissionsCard";
 import { SteamUnavailableError } from "@/lib/steam";
@@ -40,6 +42,8 @@ export default async function Inicio() {
     account = await getUser(me);
   }
   const missions = readable ? await syncMissions(profile, account) : null;
+  // Aviso de un evento de XP que empieza en los próximos 7 días.
+  const upcoming = missions && !missions.event ? await getUpcomingEvent(madridDay(), 7) : null;
   const awarded = missions?.newlyAwarded ?? 0;
   const level = awarded > 0 ? levelFromXp(profile.level.totalXp + awarded) : profile.level;
 
@@ -77,6 +81,7 @@ export default async function Inicio() {
 
       <LevelCard level={level} recentXp={recentXp} recentCount={recentUnlocks.length} />
 
+      {upcoming && <EventBanner event={upcoming} upcoming />}
       {missions && <MissionsCard view={missions} />}
 
       {profile.incomplete && (

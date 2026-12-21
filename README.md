@@ -18,6 +18,7 @@ Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con 
 - **Base de datos** (PostgreSQL en Neon, región Frankfurt): guarda los usuarios que inician sesión, un resumen de sus estadísticas y los logros marcados a mano, que ahora se ven desde cualquier dispositivo. Las tablas se crean solas la primera vez. Si la base de datos falla, la web sigue funcionando sin ella.
 - **Tarjeta para compartir**: al pegar el enlace de un perfil (`/u/…`) en Discord, WhatsApp, X o Telegram aparece una imagen con el avatar, nivel, rango, estadísticas y los logros más raros. En el perfil propio hay un botón «Compartir mi perfil» con vista previa, copiar enlace y descargar imagen.
 - **Misiones diarias**: tres al día (fácil, media y difícil), elegidas al azar de un catálogo y comprobadas con la fecha real de cada logro en Steam. Dan XP extra que suma al nivel. Completar las tres mantiene la **racha**, que multiplica la XP de las misiones (+10 % por día, hasta ×1,5). Se renuevan a medianoche, hora de España. Código en `lib/missions.ts`.
+- **Eventos de XP**: el administrador programa en `/admin/eventos` eventos (por ejemplo, un fin de semana de XP doble) que multiplican la XP de las misiones. La web los anuncia 7 días antes. Para ser administrador, añade tu SteamID64 a la variable `ADMIN_STEAMIDS` en Vercel (varios, separados por comas).
 - **XP diaria** guardada en la tabla `xp_daily` (base para el ranking mensual) y **gráfica de actividad** de las últimas 12 semanas en el perfil.
 - **Casi completados** en el inicio y **siguientes logros recomendados** en cada juego (los pendientes que más jugadores tienen).
 - **Vitrina personalizable**: estrella ☆ para destacar hasta 6 logros y botón para fijar hasta 8 juegos arriba de la vitrina.
@@ -45,6 +46,7 @@ Puedes saltarte este paso de momento: la web arrancará en modo demo.
 3. Despliega **Environment Variables** y añade:
    - `STEAM_API_KEY` → la clave del paso 2
    - `SESSION_SECRET` → un texto largo e inventado, de 40 caracteres o más (por ejemplo, varias palabras y números seguidos)
+   - `ADMIN_STEAMIDS` → tu SteamID64 (el número de 17 cifras que sale en la dirección de «Mi perfil»), para poder programar eventos de XP
    - `DATABASE_URL` → la añade Vercel sola al conectar una base de datos Neon desde la pestaña **Storage** (elige la región Frankfurt)
 4. Pulsa **Deploy**. En un par de minutos tendrás la web en una dirección del tipo `https://fullclear-xxxx.vercel.app`.
 

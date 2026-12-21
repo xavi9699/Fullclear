@@ -6,6 +6,7 @@ import { ensureUser, getFeatured, getPinned, getUser, hasDb, MAX_FEATURED, MAX_P
 import { getGlobalPercents, getOwnedGames, getPlayer, getSchema } from "@/lib/steam";
 import { SettingsPanel, type FeaturedItem } from "@/components/SettingsPanel";
 import { DeleteData } from "@/components/DeleteData";
+import { isAdmin } from "@/lib/admin";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -64,6 +65,12 @@ export default async function Ajustes() {
         maxFeatured={MAX_FEATURED}
         maxPinned={MAX_PINNED}
       />
+      {isAdmin(me) && (
+        <Link href="/admin/eventos" className="card lift settings-card" style={{ borderColor: "#6e5a33" }}>
+          <span className="strong">Administración: eventos de XP</span>
+          <span className="muted" style={{ fontSize: 14 }}>Programa fines de semana de XP doble y otros eventos.</span>
+        </Link>
+      )}
       <section className="card settings-card">
         <h2 style={{ fontSize: 20 }}>Tus datos</h2>
         <p className="muted" style={{ fontSize: 14 }}>

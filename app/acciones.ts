@@ -5,7 +5,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSteamId, SESSION_COOKIE } from "@/lib/session";
 import { getPlayer, tags } from "@/lib/steam";
-import { claimSync, deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+import { claimSync, createEvent, deleteEvent, deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
+import { revalidatePath } from "next/cache";
 
 /** Segundos mínimos entre dos sincronizaciones con Steam del mismo usuario (protege el límite diario de la API). */
 const SYNC_COOLDOWN = 60;
@@ -106,4 +108,36 @@ export async function guardarPreferencias(prefs: { hideInRanking?: boolean; rain
   if (typeof prefs.hideInRanking === "boolean") clean.hideInRanking = prefs.hideInRanking;
   if (typeof prefs.rain === "boolean") clean.rain = prefs.rain;
   return { ok: await setPreferences(me, clean) };
+}
+
+/* ---------- Administración: eventos de XP ---------- */
+
+const MULTIPLIERS = [1.5, 2, 3];
+
+/** Crea un evento de XP (solo administradores). */
+export async function crearEvento(_prev: { error?: string; ok?: boolean } | null, form: FormData): Promise<{ error?: string; ok?: boolean }> {
+  const me = await getSessionSteamId();
+  if (!isAdmin(me)) return { error: "No tienes permiso." };
+  const name = String(form.get("name") ?? "").trim();
+  const start = String(form.get("start") ?? "");
+  const end = String(form.get("end") ?? "");
+  const multiplier = Number(form.get("multiplier"));
+  if (name.length < 3 || name.length > 60) return { error: "El nombre debe tener entre 3 y 60 caracteres." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return { error: "Las fechas no son válidas." };
+  if (end < start) return { error: "La fecha de fin no puede ser anterior a la de inicio." };
+  const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+  if (days > 14) return { error: "Un evento puede durar como mucho 14 días." };
+  if (!MULTIPLIERS.includes(multiplier)) return { error: "Multiplicador no válido." };
+  const ok = await createEvent(name, start, end, multiplier);
+  revalidatePath("/admin/eventos");
+  return ok ? { ok: true } : { error: "No se ha podido guardar." };
+}
+
+/** Borra un evento de XP (solo administradores). */
+export async function borrarEvento(id: number): Promise<{ ok: boolean }> {
+  const me = await getSessionSteamId();
+  if (!isAdmin(me) || !Number.isInteger(id)) return { ok: false };
+  const ok = await deleteEvent(id);
+  revalidatePath("/admin/eventos");
+  return { ok };
 }

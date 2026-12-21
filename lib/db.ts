@@ -72,6 +72,16 @@ async function ensureSchema(): Promise<void> {
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_day date`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS rain boolean`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_sync_at timestamptz`;
+      // Eventos de XP extra en misiones (los programa el administrador)
+      await db`
+        CREATE TABLE IF NOT EXISTS xp_events (
+          id          serial PRIMARY KEY,
+          name        text NOT NULL,
+          start_day   date NOT NULL,
+          end_day     date NOT NULL,
+          multiplier  real NOT NULL DEFAULT 2,
+          created_at  timestamptz NOT NULL DEFAULT now()
+        )`;
       // XP de cada día (para el ranking mensual y la gráfica de progreso)
       await db`
         CREATE TABLE IF NOT EXISTS xp_daily (
@@ -428,4 +438,60 @@ export async function claimSync(steamid: string, seconds: number): Promise<numbe
   });
   // Si el usuario no está en la base de datos o esta falla, se usa la memoria del servidor.
   return result ?? fromMemory();
+}
+
+/* ---------- Eventos de XP ---------- */
+
+export interface XpEvent {
+  id: number;
+  name: string;
+  start_day: string;
+  end_day: string;
+  multiplier: number;
+}
+
+const dayStr = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+const toEvent = (r: XpEvent): XpEvent => ({ ...r, start_day: dayStr(r.start_day), end_day: dayStr(r.end_day), multiplier: Number(r.multiplier) });
+
+/** Evento activo en un día (si se solapan varios, el de mayor multiplicador). */
+export function getActiveEvent(day: string): Promise<XpEvent | null> {
+  return safe("getActiveEvent", null, async (db) => {
+    const rows = await db<XpEvent[]>`
+      SELECT id, name, start_day, end_day, multiplier FROM xp_events
+      WHERE start_day <= ${day}::date AND end_day >= ${day}::date
+      ORDER BY multiplier DESC, start_day LIMIT 1`;
+    return rows[0] ? toEvent(rows[0]) : null;
+  });
+}
+
+/** Próximo evento que empieza en los próximos `days` días (sin contar el activo). */
+export function getUpcomingEvent(day: string, days: number): Promise<XpEvent | null> {
+  return safe("getUpcomingEvent", null, async (db) => {
+    const rows = await db<XpEvent[]>`
+      SELECT id, name, start_day, end_day, multiplier FROM xp_events
+      WHERE start_day > ${day}::date AND start_day <= ${day}::date + ${days}::int
+      ORDER BY start_day LIMIT 1`;
+    return rows[0] ? toEvent(rows[0]) : null;
+  });
+}
+
+export function listEvents(): Promise<XpEvent[]> {
+  return safe("listEvents", [] as XpEvent[], async (db) => {
+    const rows = await db<XpEvent[]>`SELECT id, name, start_day, end_day, multiplier FROM xp_events ORDER BY start_day DESC LIMIT 50`;
+    return rows.map(toEvent);
+  });
+}
+
+export function createEvent(name: string, startDay: string, endDay: string, multiplier: number): Promise<boolean> {
+  return safe("createEvent", false, async (db) => {
+    await db`INSERT INTO xp_events (name, start_day, end_day, multiplier) VALUES (${name}, ${startDay}, ${endDay}, ${multiplier})`;
+    return true;
+  });
+}
+
+export function deleteEvent(id: number): Promise<boolean> {
+  return safe("deleteEvent", false, async (db) => {
+    await db`DELETE FROM xp_events WHERE id = ${id}`;
+    return true;
+  });
 }

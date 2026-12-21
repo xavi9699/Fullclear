@@ -1,7 +1,7 @@
 // Misiones diarias: tres al día (fácil, media y difícil), elegidas al azar para cada jugador.
 // Se comprueban con la fecha real en que Steam registró cada logro, así que no se pueden falsear.
 
-import { awardMission, getOrCreateMissionDay, hasDb } from "./db";
+import { awardMission, getActiveEvent, getOrCreateMissionDay, hasDb, type XpEvent } from "./db";
 import type { Profile, UnlockedRef } from "./profile";
 import { addDays, dayStartUnix, madridDay } from "./time";
 
@@ -48,15 +48,6 @@ const CATALOG: Template[] = [
 export function streakMultiplier(streak: number): number {
   return 1 + Math.min(Math.max(streak, 0), 5) * 0.1;
 }
-
-/** Sábado o domingo (hora de España): la XP de las misiones vale el doble. */
-export function isWeekend(day: string): boolean {
-  const [y, m, d] = day.split("-").map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return dow === 0 || dow === 6;
-}
-
-export const WEEKEND_MULTIPLIER = 2;
 
 /** XP base actual de una misión guardada (por si el catálogo cambió después de generarla). */
 function currentBaseXp(m: Mission): number {
@@ -137,10 +128,10 @@ export interface MissionsView {
   streak: number;
   bestStreak: number;
   multiplier: number;
-  /** Multiplicador por racha (sin contar el fin de semana). */
+  /** Multiplicador por racha (sin contar el evento). */
   streakMultiplier: number;
-  /** Fin de semana de XP doble en misiones. */
-  weekend: boolean;
+  /** Evento de XP activo hoy (programado por el administrador), o null. */
+  event: XpEvent | null;
   /** XP concedida en esta visita (para sumarla al nivel que se muestra). */
   newlyAwarded: number;
   /** false si no hay base de datos: se ven las misiones pero no dan XP ni guardan racha. */
@@ -185,9 +176,9 @@ export async function syncMissions(
   let streak = currentStreak(user?.streak ?? 0, lastDay, day);
   // El multiplicador usa la racha de días anteriores (la de hoy aún se está jugando).
   const previousStreak = lastDay === day ? Math.max(0, streak - 1) : streak;
-  const weekend = isWeekend(day);
+  const event = persistent ? await getActiveEvent(day) : null;
   const sMult = streakMultiplier(previousStreak);
-  const multiplier = sMult * (weekend ? WEEKEND_MULTIPLIER : 1);
+  const multiplier = sMult * (event?.multiplier ?? 1);
 
   let newlyAwarded = 0;
   const states: MissionState[] = [];
@@ -214,7 +205,7 @@ export async function syncMissions(
     bestStreak: Math.max(user?.best_streak ?? 0, streak),
     multiplier,
     streakMultiplier: sMult,
-    weekend,
+    event,
     newlyAwarded,
     persistent,
   };
