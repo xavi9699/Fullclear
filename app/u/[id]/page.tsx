@@ -1,15 +1,21 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
+import { recordStats } from "@/lib/snapshot";
 import type { Metadata } from "next";
 import { getProfile, rarest, withIcons } from "@/lib/profile";
 import { isSteamId64, resolveSteamId } from "@/lib/steam";
 import { getSessionSteamId } from "@/lib/session";
-import { roman } from "@/lib/xp";
+import { rankFor, roman } from "@/lib/xp";
+import { getUser } from "@/lib/db";
 import { num, pct1 } from "@/lib/format";
 import { AchIcon, TierChip } from "@/components/ui";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
+import { ShareProfile } from "@/components/ShareProfile";
+import { DeleteData } from "@/components/DeleteData";
+import { hasDb } from "@/lib/db";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -17,7 +23,17 @@ export const maxDuration = 60;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: isSteamId64(id) ? "Perfil" : decodeURIComponent(id) };
+  const row = isSteamId64(id) ? await getUser(id) : null;
+  const title = row ? `${row.name} · Nivel ${row.level}` : "Perfil";
+  const description = row?.stats_updated_at
+    ? `${row.name} es ${rankFor(row.level).current.toLowerCase()} de nivel ${row.level} en FullClear: ${num(row.unlocked)} logros, ${num(row.completed)} juegos al 100 % y ${num(row.legendary)} legendarios. ¿Te atreves a superarle?`
+    : "Mira su progreso de logros de Steam en FullClear y compáralo con el tuyo.";
+  return {
+    title,
+    description,
+    openGraph: { title: `${title} · FullClear`, description, type: "profile" },
+    twitter: { card: "summary_large_image", title: `${title} · FullClear`, description },
+  };
 }
 
 export default async function Perfil({ params }: Props) {
@@ -33,6 +49,8 @@ export default async function Perfil({ params }: Props) {
   const { player, totals, level } = profile;
   const featured = await withIcons(rarest(profile, 6));
   const isMe = me === id;
+  // Guarda el resumen en la base de datos después de enviar la página (no retrasa la carga).
+  after(() => recordStats(profile, isMe));
 
   return (
     <>
@@ -61,7 +79,7 @@ export default async function Perfil({ params }: Props) {
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <a className="btn" href={player.profileurl} target="_blank" rel="noopener noreferrer">Ver en Steam</a>
-            {isMe && <Link className="btn btn-gold" href="/inicio">Ir a mi inicio</Link>}
+            {!profile.isPrivate && <ShareProfile steamid={id} own={isMe} />}
           </div>
         </div>
       </section>
@@ -108,6 +126,11 @@ export default async function Perfil({ params }: Props) {
               <LibraryGrid games={profile.games} linkSuffix={isMe ? "" : `?u=${id}`} />
             </section>
           </>
+        )}
+        {isMe && hasDb() && (
+          <div style={{ display: "flex", justifyContent: "flex-end", borderTop: "1px solid var(--line-soft)", paddingTop: 18 }}>
+            <DeleteData />
+          </div>
         )}
       </main>
     </>

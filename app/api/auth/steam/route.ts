@@ -4,11 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isDemo } from "@/lib/steam";
 import { DEMO_STEAMID } from "@/lib/demo";
 import { SESSION_COOKIE, SESSION_MAX_AGE, makeSessionValue } from "@/lib/session";
+import { upsertUserOnLogin } from "@/lib/db";
 
-export function GET(req: NextRequest) {
+export async function GET(req: NextRequest) {
   const origin = req.nextUrl.origin;
 
   if (isDemo()) {
+    await upsertUserOnLogin(DEMO_STEAMID, "Jugador Demo", "");
     const res = NextResponse.redirect(new URL("/inicio", origin));
     res.cookies.set(SESSION_COOKIE, makeSessionValue(DEMO_STEAMID), {
       httpOnly: true, sameSite: "lax", secure: origin.startsWith("https"), path: "/", maxAge: SESSION_MAX_AGE,

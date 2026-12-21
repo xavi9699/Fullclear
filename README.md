@@ -1,4 +1,4 @@
-# FullClear v0.1
+# FullClear v0.2
 
 Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con prestigio y perfil público con vitrina.
 
@@ -13,7 +13,11 @@ Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con 
 - Textos de Steam en **español de España** cuando el juego los tiene traducidos; si no, en inglés.
 - **Modo demo**: si no hay clave de Steam configurada, la web funciona con datos de ejemplo.
 
-Las misiones diarias, el foro y los logros destacados que elige el usuario necesitan base de datos y están previstos para la v0.2.
+### Novedades de la v0.2
+
+- **Base de datos** (PostgreSQL en Neon, región Frankfurt): guarda los usuarios que inician sesión, un resumen de sus estadísticas y los logros marcados a mano, que ahora se ven desde cualquier dispositivo. Las tablas se crean solas la primera vez. Si la base de datos falla, la web sigue funcionando sin ella.
+- **Tarjeta para compartir**: al pegar el enlace de un perfil (`/u/…`) en Discord, WhatsApp, X o Telegram aparece una imagen con el avatar, nivel, rango, estadísticas y los logros más raros. En el perfil propio hay un botón «Compartir mi perfil» con vista previa, copiar enlace y descargar imagen.
+- **Borrar mis datos**: enlace al final del perfil propio (derecho de supresión del RGPD).
 
 ## Publicarla en internet (gratis, unos 15 minutos)
 
@@ -36,6 +40,7 @@ Puedes saltarte este paso de momento: la web arrancará en modo demo.
 3. Despliega **Environment Variables** y añade:
    - `STEAM_API_KEY` → la clave del paso 2
    - `SESSION_SECRET` → un texto largo e inventado, de 40 caracteres o más (por ejemplo, varias palabras y números seguidos)
+   - `DATABASE_URL` → la añade Vercel sola al conectar una base de datos Neon desde la pestaña **Storage** (elige la región Frankfurt)
 4. Pulsa **Deploy**. En un par de minutos tendrás la web en una dirección del tipo `https://fullclear-xxxx.vercel.app`.
 
 Si añades o cambias la clave más tarde (en **Settings › Environment Variables**), vuelve a desplegar desde **Deployments › … › Redeploy**.

@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { getSessionSteamId } from "@/lib/session";
 import { isDemo, steamStatus, STEAM_LANG } from "@/lib/steam";
+import { countUsers, getUser, hasDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,11 @@ export async function GET() {
     claveConfigurada: key.length > 0,
     longitudClave: key.length,
     sessionSecretConfigurado: Boolean(process.env.SESSION_SECRET),
+    baseDeDatos: {
+      configurada: hasDb(),
+      funciona: hasDb() ? (await countUsers()) !== null : null,
+      tuResumenGuardado: hasDb() ? Boolean((await getUser(me))?.stats_updated_at) : null,
+    },
   };
   if (isDemo()) return NextResponse.json(out);
 

@@ -7,6 +7,7 @@ import { COMPLETION_BONUS, TIERS, TIER_ORDER, tierFor } from "@/lib/xp";
 import { AchievementList } from "@/components/AchievementList";
 import { Cover, Track } from "@/components/ui";
 import { SyncButton } from "@/components/SyncButton";
+import { getManualMarks, hasDb } from "@/lib/db";
 import { hours, num } from "@/lib/format";
 
 type Props = { params: Promise<{ appid: string }>; searchParams: Promise<{ u?: string }> };
@@ -38,6 +39,7 @@ export default async function Juego(props: Props) {
   const game = owned.find((g) => g.appid === id);
   const name = game?.name ?? `Juego ${id}`;
   const isOwner = who === me;
+  const serverMarks = hasDb() && isOwner ? await getManualMarks(who, id) : hasDb() ? [] : null;
 
   if (!achievements) {
     return (
@@ -98,10 +100,10 @@ export default async function Juego(props: Props) {
 
       <div className="split">
         <section className="main">
-          <AchievementList achievements={achievements} storageKey={`fc:manual:${who}:${id}`} canMark={isOwner} />
+          <AchievementList achievements={achievements} storageKey={`fc:manual:${who}:${id}`} canMark={isOwner} serverMarks={serverMarks} />
           {isOwner && (
             <p className="muted" style={{ fontSize: 13 }}>
-              Los logros marcados a mano no dan XP y por ahora solo se guardan en este navegador. Cuando Steam confirme el logro, pasará a verificado solo.
+              {serverMarks !== null ? "Los logros marcados a mano no dan XP y se guardan en tu cuenta, así que los verás desde cualquier dispositivo." : "Los logros marcados a mano no dan XP y por ahora solo se guardan en este navegador."} Cuando Steam confirme el logro, pasará a verificado solo.
             </p>
           )}
         </section>

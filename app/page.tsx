@@ -2,12 +2,15 @@ import { redirect } from "next/navigation";
 import { getSessionSteamId } from "@/lib/session";
 import { LogoMark } from "@/components/Logo";
 
-export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string; borrado?: string }> }) {
   if (await getSessionSteamId()) redirect("/inicio");
-  const { error } = await searchParams;
+  const { error, borrado } = await searchParams;
 
   return (
     <main className="page container" style={{ gap: 48 }}>
+      {borrado === "1" && (
+        <p className="notice" role="status">Hemos borrado tus datos de FullClear y cerrado tu sesión. Puedes volver cuando quieras.</p>
+      )}
       {error === "login" && (
         <p className="notice" role="alert">No se pudo completar el inicio de sesión con Steam. Inténtalo de nuevo.</p>
       )}

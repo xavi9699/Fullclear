@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { recordStats } from "@/lib/snapshot";
 import { getSessionSteamId } from "@/lib/session";
 import { getProfile, recent, withIcons } from "@/lib/profile";
 import { SteamUnavailableError } from "@/lib/steam";
@@ -24,6 +26,8 @@ export default async function Inicio() {
   if (!me) redirect("/");
   const profile = await getProfile(me);
   if (!profile) throw new SteamUnavailableError();
+  // Guarda el resumen en la base de datos después de enviar la página (no retrasa la carga).
+  after(() => recordStats(profile, true));
   const { player, totals, level, games } = profile;
 
   const hunting = games

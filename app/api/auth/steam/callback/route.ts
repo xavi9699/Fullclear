@@ -2,6 +2,8 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, SESSION_MAX_AGE, makeSessionValue } from "@/lib/session";
+import { getPlayer } from "@/lib/steam";
+import { upsertUserOnLogin } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
   const origin = req.nextUrl.origin;
@@ -34,6 +36,10 @@ export async function GET(req: NextRequest) {
   } catch {
     return fail();
   }
+
+  // Alta (o actualización) del usuario en la base de datos. Si falla, el inicio de sesión sigue adelante.
+  const player = await getPlayer(match[1]).catch(() => null);
+  await upsertUserOnLogin(match[1], player?.personaname ?? match[1], player?.avatarfull ?? "");
 
   const out = NextResponse.redirect(new URL("/inicio", origin));
   out.cookies.set(SESSION_COOKIE, makeSessionValue(match[1]), {

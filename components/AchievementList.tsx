@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Achievement } from "@/lib/steam";
 import { TIERS, TIER_ORDER, tierFor, type TierKey } from "@/lib/xp";
 import { AchIcon, TierChip } from "./ui";
+import { marcarManual } from "@/app/acciones";
 
 type Filter = "todos" | "pendientes" | "conseguidos";
 type Sort = "raros" | "comunes" | "recientes";
@@ -19,31 +20,74 @@ const Check = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5FB37D" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
 );
 
-export function AchievementList({ achievements, storageKey, canMark }: { achievements: Achievement[]; storageKey: string; canMark: boolean }) {
+export function AchievementList({
+  achievements,
+  storageKey,
+  canMark,
+  serverMarks,
+}: {
+  achievements: Achievement[];
+  storageKey: string;
+  canMark: boolean;
+  /** Marcados guardados en la base de datos. null = no hay base de datos: se guardan en el navegador. */
+  serverMarks: string[] | null;
+}) {
   const [filter, setFilter] = useState<Filter>("todos");
   const [sort, setSort] = useState<Sort>("raros");
   const [tier, setTier] = useState<TierKey | "todas">("todas");
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
-  const [manual, setManual] = useState<Set<string>>(new Set());
+  const [manual, setManual] = useState<Set<string>>(new Set(serverMarks ?? []));
+  const useServer = serverMarks !== null;
 
-  // Los marcados a mano se guardan solo en este navegador (en la v0.2 irán a la base de datos).
   useEffect(() => {
+    let local: string[] = [];
     try {
       const raw = localStorage.getItem(storageKey);
-      if (raw) setManual(new Set(JSON.parse(raw) as string[]));
+      if (raw) local = JSON.parse(raw) as string[];
     } catch {}
-  }, [storageKey]);
+    if (!useServer) {
+      setManual(new Set(local));
+      return;
+    }
+    // Marcados de la v0.1 (guardados en este navegador): se suben una vez a la base de datos y se borran de aquí.
+    if (local.length > 0 && canMark) {
+      setManual((prev) => new Set([...prev, ...local]));
+      marcarManual(Number(storageKey.split(":").pop()), local, true).then((r) => {
+        if (r.ok) {
+          try {
+            localStorage.removeItem(storageKey);
+          } catch {}
+        }
+      });
+    }
+  }, [storageKey, useServer, canMark]);
 
   function toggleManual(apiname: string) {
+    const on = !manual.has(apiname);
     setManual((prev) => {
       const next = new Set(prev);
-      if (next.has(apiname)) next.delete(apiname);
-      else next.add(apiname);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify([...next]));
-      } catch {}
+      if (on) next.add(apiname);
+      else next.delete(apiname);
+      if (!useServer) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify([...next]));
+        } catch {}
+      }
       return next;
     });
+    if (useServer) {
+      marcarManual(Number(storageKey.split(":").pop()), [apiname], on).then((r) => {
+        if (!r.ok) {
+          // No se pudo guardar: se deshace el cambio para no engañar al usuario.
+          setManual((prev) => {
+            const back = new Set(prev);
+            if (on) back.delete(apiname);
+            else back.add(apiname);
+            return back;
+          });
+        }
+      });
+    }
   }
 
   const counts = {

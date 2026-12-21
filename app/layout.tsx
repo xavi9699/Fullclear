@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: { default: "FullClear", template: "%s · FullClear" },
   description: "Tu caza de logros de Steam, al 100 %. Progreso, rareza, niveles y prestigio.",
   icons: { icon: "/icon.svg" },
+  openGraph: { siteName: "FullClear", locale: "es_ES", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -27,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <footer className="site-footer">
             <div className="container">
-              <span>FullClear v0.1 · No está afiliado a Valve ni a Steam.</span>
+              <span>FullClear v0.2 · No está afiliado a Valve ni a Steam.</span>
               <span style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
                 <a href="/privacidad">Privacidad y aviso legal</a>
                 <RainToggle />

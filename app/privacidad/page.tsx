@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacidad y aviso legal" };
 // Datos del responsable.
 const RESPONSABLE = "Xavier Broncano Alcaraz";
 const CONTACTO = "xavierbvalladolid@gmail.com";
-const ACTUALIZADO = "20 de diciembre de 2026";
+const ACTUALIZADO = "21 de diciembre de 2026";
 
 export default function Privacidad() {
   return (
@@ -50,11 +50,27 @@ export default function Privacidad() {
           juego» como privados en Steam.
         </p>
 
-        <h2>Cuánto tiempo los guardamos</h2>
+        <h2>Qué guardamos y cuánto tiempo</h2>
+        <p>Cuando inicias sesión con Steam, guardamos en nuestra base de datos:</p>
+        <ul>
+          <li>Tu SteamID, tu nombre público y la dirección de tu avatar.</li>
+          <li>
+            Un resumen de tus estadísticas en FullClear: experiencia, nivel, prestigio, número de logros, juegos completados,
+            logros legendarios, rareza media y tus tres logros más raros. Sirve para la tarjeta de compartir y, en el futuro,
+            para el ranking.
+          </li>
+          <li>Los logros que marcas a mano.</li>
+          <li>Las fechas de alta y de tu último inicio de sesión.</li>
+        </ul>
         <p>
-          En esta versión FullClear <b>no tiene base de datos</b>: no guardamos tu perfil de forma permanente. Solo se
-          conservan copias temporales de las respuestas de Steam para no repetir consultas: de 5 minutos para tus logros, 10
-          minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
+          Los guardamos mientras tengas cuenta. Puedes borrarlo todo en cualquier momento desde tu perfil, con el enlace
+          «Borrar mis datos de FullClear». No guardamos tu lista completa de juegos ni tu historial de logros: eso se
+          consulta a Steam cada vez. De esas consultas solo se conservan copias temporales para no repetirlas: 5 minutos
+          para tus logros, 10 minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
+        </p>
+        <p>
+          De los perfiles que alguien consulta sin haberse registrado en FullClear no guardamos nada, salvo esas copias
+          temporales.
         </p>
 
         <h2>Cookies y almacenamiento en tu navegador</h2>
@@ -64,8 +80,7 @@ export default function Privacidad() {
             web funcione, por eso no pedimos consentimiento para ella. Se borra al pulsar «Salir».
           </li>
           <li>
-            <b>Almacenamiento local</b>: los logros que marcas a mano y si tienes activada la lluvia de logros se guardan
-            solo en tu navegador. No nos llegan.
+            <b>Almacenamiento local</b>: tu preferencia de la lluvia de logros se guarda solo en tu navegador. No nos llega.
           </li>
         </ul>
         <p>No usamos cookies de análisis, publicidad ni seguimiento.</p>
@@ -74,8 +89,11 @@ export default function Privacidad() {
         <ul>
           <li><b>Valve Corporation (Steam)</b>: fuente de los datos y del inicio de sesión.</li>
           <li>
-            <b>Vercel Inc.</b>: aloja la web. Sus servidores pueden estar fuera de la Unión Europea; Vercel aplica las
-            garantías que exige el RGPD para estas transferencias.
+            <b>Neon</b>: aloja nuestra base de datos en servidores de Frankfurt (Alemania), dentro de la Unión Europea.
+          </li>
+          <li>
+            <b>Vercel Inc.</b>: aloja la web. Sus servidores pueden estar en Estados Unidos y en otros países fuera de la
+            Unión Europea; Vercel aplica las garantías que exige el RGPD para estas transferencias.
           </li>
           <li><b>Google Fonts</b>: sirve las tipografías de la web, por lo que tu navegador se conecta a sus servidores.</li>
         </ul>

@@ -186,3 +186,8 @@ main.page { flex: 1; padding-top: 36px; padding-bottom: 64px; display: flex; fle
 .prose p, .prose li { color: #c3c8d1; line-height: 1.65; }
 .prose ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .prose a { color: var(--gold); }
+
+/* Ventana de compartir */
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(5, 7, 10, .72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 40px); overflow: auto; }
+.share-preview { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); aspect-ratio: 1200 / 630; }
