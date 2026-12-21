@@ -52,10 +52,11 @@ export default function ComoFunciona() {
         <ul>
           <li>Cada día tienes <b>tres misiones</b>: una fácil, una media y una difícil, como «consigue 3 logros» o «consigue un logro raro».</li>
           <li>Solo cuentan los logros conseguidos ese día según Steam. Las misiones se renuevan a medianoche, hora de España.</li>
-          <li>Cada misión cumplida da XP extra, que suma a tu nivel.</li>
+          <li>Cada misión cumplida da XP extra, que suma a tu nivel: de 25 XP las fáciles a 175 XP las más difíciles.</li>
+          <li><b>Fines de semana de XP doble</b>: los sábados y domingos, las misiones dan el doble de XP.</li>
           <li>
             Si completas las tres, mantienes la <b>racha</b>. Cada día seguido aumenta un 10 % la XP de las misiones, hasta ×1,5.
-            Si un día no las completas, la racha vuelve a empezar.
+            Si un día no las completas, la racha vuelve a empezar. La racha y el fin de semana se suman: con racha máxima, un sábado las misiones dan el triple.
           </li>
           <li>Si acabas de conseguir un logro y no aparece, pulsa «Comprobar ahora». Se puede hacer una vez por minuto.</li>
         </ul>

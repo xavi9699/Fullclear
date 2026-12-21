@@ -254,3 +254,5 @@ main.page { flex: 1; padding-top: 36px; padding-bottom: 64px; display: flex; fle
 .greeting p::first-letter { text-transform: uppercase; }
 .home-block { display: flex; flex-direction: column; gap: 16px; }
 .goals { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.weekend-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid #6e5a33; background: linear-gradient(90deg, rgba(201, 165, 92, .18), rgba(201, 165, 92, .04)); color: #ecd9ae; font-size: 14px; }
+.weekend-banner svg { color: var(--gold); flex: none; }

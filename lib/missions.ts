@@ -32,21 +32,36 @@ interface Template extends Omit<Mission, "id"> {
 // «Completa un juego al 100 %» no está en las diarias: es demasiado difícil para un solo día.
 // Se reserva para las futuras misiones semanales (el tipo «completar» ya se sabe comprobar).
 const CATALOG: Template[] = [
-  { kind: "logros", difficulty: "facil", title: "Consigue 1 logro", target: 1, xp: 50, weight: 3 },
-  { kind: "logros", difficulty: "facil", title: "Consigue 2 logros", target: 2, xp: 70, weight: 2 },
-  { kind: "logros", difficulty: "media", title: "Consigue 3 logros", target: 3, xp: 120, weight: 3 },
-  { kind: "logros", difficulty: "media", title: "Consigue 5 logros", target: 5, xp: 180, weight: 2 },
-  { kind: "juegos", difficulty: "media", title: "Consigue logros en 2 juegos distintos", target: 2, xp: 140, weight: 2 },
-  { kind: "rareza", difficulty: "media", title: "Consigue un logro poco común o mejor (menos del 50 %)", target: 1, maxPercent: 50, xp: 130, weight: 2 },
-  { kind: "rareza", difficulty: "dificil", title: "Consigue un logro raro o mejor (menos del 20 %)", target: 1, maxPercent: 20, xp: 200, weight: 3 },
-  { kind: "rareza", difficulty: "dificil", title: "Consigue un logro épico o mejor (menos del 5 %)", target: 1, maxPercent: 5, xp: 350, weight: 1 },
-  { kind: "olvidado", difficulty: "dificil", title: "Consigue un logro en un juego que tenías abandonado (30 días sin logros)", target: 1, xp: 220, weight: 2 },
-  { kind: "logros", difficulty: "dificil", title: "Consigue 8 logros", target: 8, xp: 260, weight: 1 },
+  { kind: "logros", difficulty: "facil", title: "Consigue 1 logro", target: 1, xp: 25, weight: 3 },
+  { kind: "logros", difficulty: "facil", title: "Consigue 2 logros", target: 2, xp: 35, weight: 2 },
+  { kind: "logros", difficulty: "media", title: "Consigue 3 logros", target: 3, xp: 60, weight: 3 },
+  { kind: "logros", difficulty: "media", title: "Consigue 5 logros", target: 5, xp: 90, weight: 2 },
+  { kind: "juegos", difficulty: "media", title: "Consigue logros en 2 juegos distintos", target: 2, xp: 70, weight: 2 },
+  { kind: "rareza", difficulty: "media", title: "Consigue un logro poco común o mejor (menos del 50 %)", target: 1, maxPercent: 50, xp: 65, weight: 2 },
+  { kind: "rareza", difficulty: "dificil", title: "Consigue un logro raro o mejor (menos del 20 %)", target: 1, maxPercent: 20, xp: 100, weight: 3 },
+  { kind: "rareza", difficulty: "dificil", title: "Consigue un logro épico o mejor (menos del 5 %)", target: 1, maxPercent: 5, xp: 175, weight: 1 },
+  { kind: "olvidado", difficulty: "dificil", title: "Consigue un logro en un juego que tenías abandonado (30 días sin logros)", target: 1, xp: 110, weight: 2 },
+  { kind: "logros", difficulty: "dificil", title: "Consigue 8 logros", target: 8, xp: 130, weight: 1 },
 ];
 
 /** Multiplicador de XP de las misiones según la racha: +10 % por día, hasta ×1,5. */
 export function streakMultiplier(streak: number): number {
   return 1 + Math.min(Math.max(streak, 0), 5) * 0.1;
+}
+
+/** Sábado o domingo (hora de España): la XP de las misiones vale el doble. */
+export function isWeekend(day: string): boolean {
+  const [y, m, d] = day.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
+export const WEEKEND_MULTIPLIER = 2;
+
+/** XP base actual de una misión guardada (por si el catálogo cambió después de generarla). */
+function currentBaseXp(m: Mission): number {
+  const t = CATALOG.find((c) => c.difficulty === m.difficulty && c.kind === m.kind && c.target === m.target && (c.maxPercent ?? "") === (m.maxPercent ?? ""));
+  return t?.xp ?? m.xp;
 }
 
 function seededRandom(seed: string) {
@@ -122,6 +137,10 @@ export interface MissionsView {
   streak: number;
   bestStreak: number;
   multiplier: number;
+  /** Multiplicador por racha (sin contar el fin de semana). */
+  streakMultiplier: number;
+  /** Fin de semana de XP doble en misiones. */
+  weekend: boolean;
   /** XP concedida en esta visita (para sumarla al nivel que se muestra). */
   newlyAwarded: number;
   /** false si no hay base de datos: se ven las misiones pero no dan XP ni guardan racha. */
@@ -166,13 +185,15 @@ export async function syncMissions(
   let streak = currentStreak(user?.streak ?? 0, lastDay, day);
   // El multiplicador usa la racha de días anteriores (la de hoy aún se está jugando).
   const previousStreak = lastDay === day ? Math.max(0, streak - 1) : streak;
-  const multiplier = streakMultiplier(previousStreak);
+  const weekend = isWeekend(day);
+  const sMult = streakMultiplier(previousStreak);
+  const multiplier = sMult * (weekend ? WEEKEND_MULTIPLIER : 1);
 
   let newlyAwarded = 0;
   const states: MissionState[] = [];
   for (const m of missions) {
     const progress = Math.min(m.target, missionProgress(m, profile, day));
-    const reward = Math.round(m.xp * multiplier);
+    const reward = Math.round(currentBaseXp(m) * multiplier);
     let done = completed.includes(m.id);
     if (!done && progress >= m.target && persistent) {
       const r = await awardMission(steamid, day, m.id, reward, missions.length);
@@ -192,6 +213,8 @@ export async function syncMissions(
     streak,
     bestStreak: Math.max(user?.best_streak ?? 0, streak),
     multiplier,
+    streakMultiplier: sMult,
+    weekend,
     newlyAwarded,
     persistent,
   };
