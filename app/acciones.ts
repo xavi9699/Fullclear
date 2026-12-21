@@ -5,16 +5,21 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSteamId, SESSION_COOKIE } from "@/lib/session";
 import { getPlayer, tags } from "@/lib/steam";
-import { deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+import { claimSync, deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+
+/** Segundos mínimos entre dos sincronizaciones con Steam del mismo usuario (protege el límite diario de la API). */
+const SYNC_COOLDOWN = 60;
 import { getOwnedGames } from "@/lib/steam";
 
 /**
  * «Sincronizar ahora»: borra la copia guardada de los logros de un juego (y de la lista de juegos)
  * para que la página vuelva a pedírselos a Steam en este mismo momento.
  */
-export async function sincronizarJuego(appid: number): Promise<{ ok: boolean }> {
+export async function sincronizarJuego(appid: number): Promise<{ ok: boolean; wait?: number }> {
   const me = await getSessionSteamId();
   if (!me || !Number.isInteger(appid) || appid <= 0) return { ok: false };
+  const wait = await claimSync(me, SYNC_COOLDOWN);
+  if (wait > 0) return { ok: false, wait };
   updateTag(tags.game(me, appid));
   updateTag(tags.owned(me));
   return { ok: true };
@@ -24,9 +29,11 @@ export async function sincronizarJuego(appid: number): Promise<{ ok: boolean }> 
  * «Ya lo he puesto público»: borra todas las copias guardadas del jugador (perfil, lista de juegos y logros)
  * para que la página vuelva a leerlo todo de Steam.
  */
-export async function comprobarPerfil(): Promise<{ ok: boolean }> {
+export async function comprobarPerfil(): Promise<{ ok: boolean; wait?: number }> {
   const me = await getSessionSteamId();
   if (!me) return { ok: false };
+  const wait = await claimSync(me, SYNC_COOLDOWN);
+  if (wait > 0) return { ok: false, wait };
   updateTag(tags.player(me));
   updateTag(tags.owned(me));
   updateTag(tags.allGames(me));
@@ -55,9 +62,11 @@ export async function borrarMisDatos(): Promise<void> {
  * «Comprobar ahora» de las misiones: vuelve a pedir a Steam la lista de juegos y los logros
  * de los juegos jugados en los últimos 3 días (no de toda la biblioteca, para no gastar consultas).
  */
-export async function comprobarMisiones(): Promise<{ ok: boolean }> {
+export async function comprobarMisiones(): Promise<{ ok: boolean; wait?: number }> {
   const me = await getSessionSteamId();
   if (!me) return { ok: false };
+  const wait = await claimSync(me, SYNC_COOLDOWN);
+  if (wait > 0) return { ok: false, wait };
   updateTag(tags.owned(me));
   const games = await getOwnedGames(me).catch(() => []);
   const since = Math.floor(Date.now() / 1000) - 3 * 86400;

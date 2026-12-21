@@ -166,18 +166,11 @@ export default async function Inicio() {
             </section>
 
             <aside className="side">
-              <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <h2 style={{ fontSize: 20 }}>Cómo se calcula tu XP</h2>
-                <ul className="muted" style={{ margin: 0, paddingLeft: 18, fontSize: 14, display: "flex", flexDirection: "column", gap: 4 }}>
-                  <li><span style={{ color: "#9AA3B2" }}>Común</span> (más del 50 %): 10 XP</li>
-                  <li><span style={{ color: "#5FB37D" }}>Poco común</span> (20–50 %): 25 XP</li>
-                  <li><span style={{ color: "#5B9BE0" }}>Raro</span> (5–20 %): 60 XP</li>
-                  <li><span style={{ color: "#A77BE6" }}>Épico</span> (1–5 %): 150 XP</li>
-                  <li><span style={{ color: "#D9B25F" }}>Legendario</span> (menos del 1 %): 400 XP</li>
-                  <li>Juego al 100 %: +25 % de su XP</li>
-                  <li>Misiones diarias: de 50 a 500 XP, más con racha</li>
-                </ul>
-              </section>
+              <Link href="/como-funciona" className="card lift" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="strong">¿Cómo se calcula tu XP?</span>
+                <span className="muted" style={{ fontSize: 14 }}>Rarezas, misiones, rachas, rangos y prestigio, explicados en un minuto.</span>
+                <span style={{ fontSize: 14, color: "var(--gold)", fontWeight: 600 }}>Ver cómo funciona →</span>
+              </Link>
               {profile.truncated && (
                 <p className="muted" style={{ fontSize: 13 }}>Tienes muchísimos juegos: en esta versión se cuentan los 400 más jugados.</p>
               )}

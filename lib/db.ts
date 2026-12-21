@@ -71,6 +71,7 @@ async function ensureSchema(): Promise<void> {
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS best_streak integer NOT NULL DEFAULT 0`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_day date`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS rain boolean`;
+      await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_sync_at timestamptz`;
       // XP de cada día (para el ranking mensual y la gráfica de progreso)
       await db`
         CREATE TABLE IF NOT EXISTS xp_daily (
@@ -395,4 +396,36 @@ export function setPreferences(steamid: string, prefs: { hideInRanking?: boolean
     if (prefs.rain !== undefined) await db`UPDATE users SET rain = ${prefs.rain} WHERE steamid = ${steamid}`;
     return true;
   });
+}
+
+/* ---------- Espera entre sincronizaciones ---------- */
+
+const memorySync = new Map<string, number>();
+
+/**
+ * Permite una sincronización con Steam por usuario cada `seconds` segundos.
+ * Devuelve 0 si se puede sincronizar ya, o los segundos que faltan.
+ */
+export async function claimSync(steamid: string, seconds: number): Promise<number> {
+  const fromMemory = () => {
+    const last = memorySync.get(steamid) ?? 0;
+    const wait = Math.ceil(seconds - (Date.now() - last) / 1000);
+    if (wait > 0) return wait;
+    memorySync.set(steamid, Date.now());
+    return 0;
+  };
+  if (!hasDb()) return fromMemory();
+  const result = await safe<number | null>("claimSync", null, async (db) => {
+    const ok = await db`
+      UPDATE users SET last_sync_at = now()
+      WHERE steamid = ${steamid} AND (last_sync_at IS NULL OR last_sync_at < now() - make_interval(secs => ${seconds}))
+      RETURNING 1`;
+    if (ok.length > 0) return 0;
+    const rows = await db<{ wait: number }[]>`
+      SELECT GREATEST(1, CEIL(${seconds} - EXTRACT(EPOCH FROM (now() - last_sync_at))))::int AS wait
+      FROM users WHERE steamid = ${steamid}`;
+    return rows[0]?.wait ?? null;
+  });
+  // Si el usuario no está en la base de datos o esta falla, se usa la memoria del servidor.
+  return result ?? fromMemory();
 }

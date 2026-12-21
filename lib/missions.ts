@@ -29,6 +29,8 @@ interface Template extends Omit<Mission, "id"> {
   weight: number;
 }
 
+// «Completa un juego al 100 %» no está en las diarias: es demasiado difícil para un solo día.
+// Se reserva para las futuras misiones semanales (el tipo «completar» ya se sabe comprobar).
 const CATALOG: Template[] = [
   { kind: "logros", difficulty: "facil", title: "Consigue 1 logro", target: 1, xp: 50, weight: 3 },
   { kind: "logros", difficulty: "facil", title: "Consigue 2 logros", target: 2, xp: 70, weight: 2 },
@@ -40,7 +42,6 @@ const CATALOG: Template[] = [
   { kind: "rareza", difficulty: "dificil", title: "Consigue un logro épico o mejor (menos del 5 %)", target: 1, maxPercent: 5, xp: 350, weight: 1 },
   { kind: "olvidado", difficulty: "dificil", title: "Consigue un logro en un juego que tenías abandonado (30 días sin logros)", target: 1, xp: 220, weight: 2 },
   { kind: "logros", difficulty: "dificil", title: "Consigue 8 logros", target: 8, xp: 260, weight: 1 },
-  { kind: "completar", difficulty: "dificil", title: "Completa un juego al 100 %", target: 1, xp: 500, weight: 1 },
 ];
 
 /** Multiplicador de XP de las misiones según la racha: +10 % por día, hasta ×1,5. */

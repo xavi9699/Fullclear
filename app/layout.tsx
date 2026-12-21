@@ -35,6 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="container">
               <span>FullClear v0.2 · No está afiliado a Valve ni a Steam.</span>
               <span style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
+                <a href="/como-funciona">Cómo funciona</a>
                 <a href="/privacidad">Privacidad y aviso legal</a>
                 <RainToggle accountPref={rainPref} loggedIn={Boolean(me)} />
               </span>

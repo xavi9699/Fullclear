@@ -47,6 +47,10 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </form>
       </section>
 
+      <p style={{ textAlign: "center", marginTop: -24 }}>
+        <a href="/como-funciona" style={{ color: "var(--gold)", fontWeight: 600 }}>Descubre cómo funciona FullClear →</a>
+      </p>
+
       <section className="stats" aria-label="Qué ofrece FullClear">
         <div className="card"><h3 style={{ fontSize: 17 }}>Logros verificados</h3><p className="muted" style={{ fontSize: 14, marginTop: 8 }}>Se sincronizan desde Steam con su fecha real. Solo estos dan experiencia.</p></div>
         <div className="card"><h3 style={{ fontSize: 17 }}>XP por rareza</h3><p className="muted" style={{ fontSize: 14, marginTop: 8 }}>De 10 XP un logro común a 400 XP uno legendario, que tiene menos del 1 % de jugadores.</p></div>
