@@ -13,7 +13,7 @@ import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
 import { LevelCard } from "@/components/LevelCard";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
-import { ago, num, pct1 } from "@/lib/format";
+import { ago, pct1 } from "@/lib/format";
 
 export const metadata = { title: "Inicio" };
 export const maxDuration = 60;
@@ -30,7 +30,7 @@ export default async function Inicio() {
   if (!me) redirect("/");
   const profile = await getProfile(me);
   if (!profile) throw new SteamUnavailableError();
-  const { player, totals, games } = profile;
+  const { player, games } = profile;
   const readable = !profile.isPrivate && games.length > 0;
 
   // Misiones del día. Las sesiones iniciadas antes de existir la base de datos se dan de alta aquí.
@@ -46,17 +46,16 @@ export default async function Inicio() {
   // Guarda el resumen y la XP del día después de enviar la página (no retrasa la carga).
   after(() => recordStats(profile, true, awarded));
 
-  // «Continúa cazando» no repite los que ya salen en «Casi completados».
-  const hunting = games
-    .filter((g) => !g.completed && g.unlocked > 0 && g.total - g.unlocked > 3)
-    .sort((a, b) => b.lastPlayed - a.lastPlayed)
-    .slice(0, 3);
+  // «Tus próximos objetivos»: primero los que están a 1–3 logros del 100 %, luego los que estás jugando.
   const almost = games
     .filter((g) => !g.completed && g.unlocked > 0 && g.total - g.unlocked <= 3)
-    .sort((a, b) => a.total - a.unlocked - (b.total - b.unlocked) || b.lastPlayed - a.lastPlayed)
-    .slice(0, 4);
+    .sort((a, b) => a.total - a.unlocked - (b.total - b.unlocked) || b.lastPlayed - a.lastPlayed);
+  const playing = games
+    .filter((g) => !g.completed && g.unlocked > 0 && g.total - g.unlocked > 3)
+    .sort((a, b) => b.lastPlayed - a.lastPlayed);
+  const goals = [...almost, ...playing].slice(0, 4);
   const close = almost[0];
-  const latest = await withIcons(recent(profile, 5));
+  const latest = await withIcons(recent(profile, 3));
   const dayAgo = Math.floor(Date.now() / 1000) - 86400;
   const recentUnlocks = profile.unlocked.filter((u) => u.unlocktime >= dayAgo);
   const missionXpToday = missions?.missions.filter((m) => m.done).reduce((s, m) => s + m.reward, 0) ?? 0;
@@ -64,17 +63,17 @@ export default async function Inicio() {
 
   return (
     <main className="page container">
-      <section style={{ display: "flex", flexWrap: "wrap", gap: 24, alignItems: "stretch" }}>
-        <div style={{ flex: "1 1 420px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 10 }}>
-          <p className="lbl">{new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" })}</p>
-          <h1 style={{ fontSize: 42 }}>{greeting()}, {player.personaname}.</h1>
-          <p className="muted" style={{ fontSize: 16, maxWidth: 540 }}>
-            {close
-              ? `Estás a ${close.total - close.unlocked} ${close.total - close.unlocked === 1 ? "logro" : "logros"} de completar ${close.name} al 100 %.`
-              : "Elige un juego y ve a por el siguiente logro."}
-          </p>
-        </div>
-      </section>
+      <header className="greeting">
+        <h1>
+          {greeting()}, {player.personaname}.
+        </h1>
+        <p className="muted">
+          {new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Madrid" })}
+          {close
+            ? ` · Estás a ${close.total - close.unlocked} ${close.total - close.unlocked === 1 ? "logro" : "logros"} de completar ${close.name}.`
+            : ""}
+        </p>
+      </header>
 
       <LevelCard level={level} recentXp={recentXp} recentCount={recentUnlocks.length} />
 
@@ -90,92 +89,64 @@ export default async function Inicio() {
         <EmptyNotice owned={profile.ownedCount} own={true} />
       ) : (
         <>
-          <section className="stats" aria-label="Estadísticas">
-            <div className="card stat"><p className="lbl">Logros verificados</p><p className="value">{num(totals.unlocked)}</p></div>
-            <div className="card stat"><p className="lbl">Juegos al 100 %</p><p className="value" style={{ color: "var(--gold)" }}>{num(totals.completed)}</p></div>
-            <div className="card stat"><p className="lbl">Rareza media</p><p className="value">{pct1(totals.avgRarity)}</p></div>
-            <div className="card stat"><p className="lbl">Legendarios</p><p className="value" style={{ color: "#D9B25F" }}>{num(totals.byTier.legendario)}</p></div>
-          </section>
-
-          <div className="split">
-            <section className="main">
-              {almost.length > 0 && (
-                <>
-                  <div className="row-between">
-                    <h2 className="section-title">Casi completados</h2>
-                    <span className="muted" style={{ fontSize: 13 }}>A un paso del 100 %</span>
-                  </div>
-                  <div className="games">
-                    {almost.map((g) => {
-                      const left = g.total - g.unlocked;
-                      return (
-                        <Link key={g.appid} href={`/juego/${g.appid}`} className="card game-card almost">
-                          <Cover appid={g.appid} name={g.name} />
-                          <div className="game-body">
-                            <span className="game-name">{g.name}</span>
-                            <Track pct={g.pct} />
-                            <span style={{ fontSize: 13, color: "var(--gold)", fontWeight: 600 }}>
-                              {left === 1 ? "¡Te falta 1 logro!" : `Te faltan ${left} logros`}
-                            </span>
-                          </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-
-              <div className="row-between" style={almost.length > 0 ? { marginTop: 16 } : undefined}>
-                <h2 className="section-title">Continúa cazando</h2>
-                <Link href="/biblioteca" style={{ fontSize: 14 }}>Ver biblioteca</Link>
-              </div>
-              {hunting.length === 0 ? (
-                <p className="muted">Aún no hay juegos en progreso.</p>
-              ) : (
-                <div className="games">
-                  {hunting.map((g) => (
-                    <Link key={g.appid} href={`/juego/${g.appid}`} className="card game-card">
+          <section className="home-block">
+            <div className="row-between">
+              <h2 className="section-title">Tus próximos objetivos</h2>
+              <Link href="/biblioteca" style={{ fontSize: 14 }}>Ver biblioteca</Link>
+            </div>
+            {goals.length === 0 ? (
+              <p className="muted">Aún no hay juegos en progreso. Entra en tu biblioteca y elige uno.</p>
+            ) : (
+              <div className="games goals">
+                {goals.map((g) => {
+                  const left = g.total - g.unlocked;
+                  const near = left <= 3;
+                  return (
+                    <Link key={g.appid} href={`/juego/${g.appid}`} className={`card game-card${near ? " almost" : ""}`}>
                       <Cover appid={g.appid} name={g.name} />
                       <div className="game-body">
                         <span className="game-name">{g.name}</span>
                         <Track pct={g.pct} />
-                        <span className="muted" style={{ fontSize: 13 }}>{g.unlocked} / {g.total} logros · {g.pct} %</span>
+                        {near ? (
+                          <span style={{ fontSize: 13, color: "var(--gold)", fontWeight: 600 }}>
+                            {left === 1 ? "¡Te falta 1 logro!" : `Te faltan ${left} logros`}
+                          </span>
+                        ) : (
+                          <span className="muted" style={{ fontSize: 13 }}>{g.unlocked} / {g.total} logros · {g.pct} %</span>
+                        )}
                       </div>
                     </Link>
-                  ))}
-                </div>
-              )}
-
-              <h2 className="section-title" style={{ marginTop: 16 }}>Últimos logros</h2>
-              <div className="card" style={{ padding: "4px 20px" }}>
-                {latest.length === 0 && <p className="muted" style={{ padding: "16px 0" }}>Todavía no hay logros.</p>}
-                {latest.map((a) => (
-                  <div key={a.appid + a.apiname} style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 0", borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
-                    <AchIcon src={a.icon} percent={a.percent} size={44} />
-                    <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-                      <div className="strong">{a.name}</div>
-                      <div className="muted" style={{ fontSize: 13 }}>
-                        <Link href={`/juego/${a.appid}`}>{a.gameName}</Link> · {ago(a.unlocktime)} · {pct1(a.percent)} de jugadores
-                      </div>
-                    </div>
-                    <TierChip percent={a.percent} />
-                    <span className="strong" style={{ width: 72, textAlign: "right" }}>+{a.xp} XP</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-            </section>
+            )}
+          </section>
 
-            <aside className="side">
-              <Link href="/como-funciona" className="card lift" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span className="strong">¿Cómo se calcula tu XP?</span>
-                <span className="muted" style={{ fontSize: 14 }}>Rarezas, misiones, rachas, rangos y prestigio, explicados en un minuto.</span>
-                <span style={{ fontSize: 14, color: "var(--gold)", fontWeight: 600 }}>Ver cómo funciona →</span>
-              </Link>
-              {profile.truncated && (
-                <p className="muted" style={{ fontSize: 13 }}>Tienes muchísimos juegos: en esta versión se cuentan los 400 más jugados.</p>
-              )}
-            </aside>
-          </div>
+          <section className="home-block">
+            <div className="row-between">
+              <h2 className="section-title">Últimos logros</h2>
+              <Link href={`/u/${me}`} style={{ fontSize: 14 }}>Ver toda tu actividad</Link>
+            </div>
+            <div className="card" style={{ padding: "4px 20px" }}>
+              {latest.length === 0 && <p className="muted" style={{ padding: "16px 0" }}>Todavía no hay logros.</p>}
+              {latest.map((a, i) => (
+                <div key={a.appid + a.apiname} style={{ display: "flex", alignItems: "center", gap: 16, padding: "14px 0", borderBottom: i === latest.length - 1 ? 0 : "1px solid var(--line)", flexWrap: "wrap" }}>
+                  <AchIcon src={a.icon} percent={a.percent} size={44} />
+                  <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                    <div className="strong">{a.name}</div>
+                    <div className="muted" style={{ fontSize: 13 }}>
+                      <Link href={`/juego/${a.appid}`}>{a.gameName}</Link> · {ago(a.unlocktime)} · {pct1(a.percent)} de jugadores
+                    </div>
+                  </div>
+                  <TierChip percent={a.percent} />
+                  <span className="strong" style={{ width: 72, textAlign: "right" }}>+{a.xp} XP</span>
+                </div>
+              ))}
+            </div>
+            {profile.truncated && (
+              <p className="muted" style={{ fontSize: 13 }}>Tienes muchísimos juegos: en esta versión se cuentan los 400 más jugados.</p>
+            )}
+          </section>
         </>
       )}
     </main>

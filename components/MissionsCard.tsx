@@ -75,7 +75,7 @@ export function MissionsCard({ view }: { view: MissionsView }) {
       <div className="row-between" style={{ alignItems: "center" }}>
         <p className="muted" style={{ fontSize: 13, maxWidth: 640 }}>
           {view.persistent
-            ? "Completa las tres cada día para mantener la racha: cada día seguido suma un 10 % más de XP en las misiones, hasta ×1,5."
+            ? <>Completa las tres cada día para mantener la racha: cada día seguido suma un 10 % más de XP en las misiones, hasta ×1,5. <a href="/como-funciona" style={{ color: "var(--gold)" }}>¿Cómo funciona?</a></>
             : "Las misiones aún no dan XP porque la base de datos no está disponible."}
         </p>
         <CheckMissions />

@@ -246,3 +246,11 @@ main.page { flex: 1; padding-top: 36px; padding-bottom: 64px; display: flex; fle
   .nav { order: 3; width: 100%; justify-content: space-around; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line-soft); }
   .nav a { padding: 6px 4px; }
 }
+
+/* Inicio */
+.greeting { display: flex; flex-direction: column; gap: 4px; margin-bottom: -12px; }
+.greeting h1 { font-size: 28px; }
+.greeting p { font-size: 14px; }
+.greeting p::first-letter { text-transform: uppercase; }
+.home-block { display: flex; flex-direction: column; gap: 16px; }
+.goals { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
