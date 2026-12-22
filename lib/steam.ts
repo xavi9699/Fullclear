@@ -287,3 +287,30 @@ export function headerImages(appid: number): string[] {
     `https://cdn.cloudflare.steamstatic.com/steam/apps/${appid}/header.jpg`,
   ];
 }
+
+export interface AppDetails {
+  name: string;
+  description: string;
+  header: string;
+}
+
+/** Nombre, descripción corta y portada de un juego, desde la tienda de Steam (en español). */
+export async function getAppDetails(appid: number): Promise<AppDetails | null> {
+  if (isDemo()) {
+    const g = demoOwnedGames().find((x) => x.appid === appid);
+    return g ? { name: g.name, description: "Juego de ejemplo del modo demo.", header: "" } : null;
+  }
+  try {
+    const res = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&l=spanish&cc=es`, {
+      next: { revalidate: 7 * 86400 },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Record<string, { success: boolean; data?: { name?: string; short_description?: string; header_image?: string } }>;
+    const d = data?.[String(appid)]?.data;
+    if (!d?.name) return null;
+    return { name: d.name, description: (d.short_description ?? "").replace(/<[^>]+>/g, "").trim(), header: d.header_image ?? "" };
+  } catch {
+    return null;
+  }
+}

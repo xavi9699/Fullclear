@@ -17,13 +17,21 @@ export async function Header() {
       <header className="site-header">
         <div className="container bar">
           <Link href={me ? "/inicio" : "/"} aria-label="FullClear, inicio"><Logo /></Link>
-          {me && (
-            <nav className="nav" aria-label="Principal">
-              <Link href="/inicio">Inicio</Link>
-              <Link href="/biblioteca">Biblioteca</Link>
-              <Link href={`/u/${me}`}>Mi perfil</Link>
-            </nav>
-          )}
+          <nav className="nav" aria-label="Principal">
+            {me ? (
+              <>
+                <Link href="/inicio">Inicio</Link>
+                <Link href="/biblioteca">Biblioteca</Link>
+                <Link href="/ranking">Ranking</Link>
+                <Link href={`/u/${me}`}>Mi perfil</Link>
+              </>
+            ) : (
+              <>
+                <Link href="/ranking">Ranking</Link>
+                <Link href="/como-funciona">Cómo funciona</Link>
+              </>
+            )}
+          </nav>
           <div className="header-right">
             {me ? (
               <>

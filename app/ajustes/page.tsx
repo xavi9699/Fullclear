@@ -66,10 +66,11 @@ export default async function Ajustes() {
         maxPinned={MAX_PINNED}
       />
       {isAdmin(me) && (
-        <Link href="/admin/eventos" className="card lift settings-card" style={{ borderColor: "#6e5a33" }}>
-          <span className="strong">Administración: eventos de XP</span>
-          <span className="muted" style={{ fontSize: 14 }}>Programa fines de semana de XP doble y otros eventos.</span>
-        </Link>
+        <section className="card settings-card" style={{ borderColor: "#6e5a33" }}>
+          <h2 style={{ fontSize: 20 }}>Administración</h2>
+          <Link href="/admin/eventos" className="strong">Eventos de XP →</Link>
+          <Link href="/admin/sugerencias" className="strong">Sugerencias y fallos →</Link>
+        </section>
       )}
       <section className="card settings-card">
         <h2 style={{ fontSize: 20 }}>Tus datos</h2>

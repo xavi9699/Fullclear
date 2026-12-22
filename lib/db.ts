@@ -72,6 +72,28 @@ async function ensureSchema(): Promise<void> {
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_streak_day date`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS rain boolean`;
       await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_sync_at timestamptz`;
+      // v0.3: progreso por juego de los usuarios registrados (para no volver a pedir a Steam lo que no ha cambiado)
+      await db`
+        CREATE TABLE IF NOT EXISTS user_games (
+          steamid      text NOT NULL REFERENCES users (steamid) ON DELETE CASCADE,
+          appid        integer NOT NULL,
+          last_played  bigint NOT NULL DEFAULT 0,
+          total        integer NOT NULL,
+          unlocked     jsonb NOT NULL DEFAULT '[]'::jsonb,
+          updated_at   timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (steamid, appid)
+        )`;
+      // Sugerencias y fallos que envían los usuarios
+      await db`
+        CREATE TABLE IF NOT EXISTS feedback (
+          id          serial PRIMARY KEY,
+          steamid     text,
+          kind        text NOT NULL,
+          message     text NOT NULL,
+          page        text,
+          created_at  timestamptz NOT NULL DEFAULT now(),
+          done        boolean NOT NULL DEFAULT false
+        )`;
       // Eventos de XP extra en misiones (los programa el administrador)
       await db`
         CREATE TABLE IF NOT EXISTS xp_events (
@@ -494,4 +516,182 @@ export function deleteEvent(id: number): Promise<boolean> {
     await db`DELETE FROM xp_events WHERE id = ${id}`;
     return true;
   });
+}
+
+/* ---------- Progreso por juego (caché en la base de datos) ---------- */
+
+/** Logro conseguido, en forma compacta: nombre interno, nombre, fecha (unix) y % global en el momento de guardarlo. */
+export interface StoredUnlock {
+  a: string;
+  n: string;
+  t: number;
+  p: number | null;
+}
+
+export interface StoredGame {
+  appid: number;
+  last_played: number;
+  total: number;
+  unlocked: StoredUnlock[];
+  updated_at: Date;
+}
+
+export function getUserGames(steamid: string): Promise<Map<number, StoredGame>> {
+  return safe("getUserGames", new Map<number, StoredGame>(), async (db) => {
+    const rows = await db<StoredGame[]>`
+      SELECT appid, last_played, total, unlocked, updated_at FROM user_games WHERE steamid = ${steamid}`;
+    return new Map(rows.map((r) => [r.appid, { ...r, last_played: Number(r.last_played) }]));
+  });
+}
+
+export function saveUserGames(steamid: string, games: Omit<StoredGame, "updated_at">[]): Promise<boolean> {
+  return safe("saveUserGames", false, async (db) => {
+    // En tandas, para no mandar una consulta enorme.
+    for (let i = 0; i < games.length; i += 50) {
+      const chunk = games.slice(i, i + 50).map((g) => ({
+        steamid,
+        appid: g.appid,
+        last_played: g.last_played,
+        total: g.total,
+        unlocked: g.unlocked,
+      }));
+      await db`
+        INSERT INTO user_games (steamid, appid, last_played, total, unlocked, updated_at)
+        SELECT x.steamid, x.appid, x.last_played, x.total, x.unlocked, now()
+        FROM jsonb_to_recordset(${db.json(chunk as unknown as postgres.JSONValue)}::jsonb)
+          AS x(steamid text, appid int, last_played bigint, total int, unlocked jsonb)
+        ON CONFLICT (steamid, appid) DO UPDATE SET
+          last_played = EXCLUDED.last_played, total = EXCLUDED.total, unlocked = EXCLUDED.unlocked, updated_at = now()`;
+    }
+    return true;
+  });
+}
+
+/** Obliga a volver a leer de Steam un juego (o todos, sin appid). */
+export function staleUserGames(steamid: string, appid?: number): Promise<boolean> {
+  return safe("staleUserGames", false, async (db) => {
+    if (appid !== undefined) await db`DELETE FROM user_games WHERE steamid = ${steamid} AND appid = ${appid}`;
+    else await db`DELETE FROM user_games WHERE steamid = ${steamid}`;
+    return true;
+  });
+}
+
+/* ---------- Sugerencias ---------- */
+
+export interface FeedbackRow {
+  id: number;
+  steamid: string | null;
+  kind: string;
+  message: string;
+  page: string | null;
+  created_at: Date;
+  done: boolean;
+}
+
+export function addFeedback(steamid: string | null, kind: string, message: string, page: string | null): Promise<boolean> {
+  return safe("addFeedback", false, async (db) => {
+    await db`INSERT INTO feedback (steamid, kind, message, page) VALUES (${steamid}, ${kind}, ${message}, ${page})`;
+    return true;
+  });
+}
+
+/** Cuántas sugerencias ha enviado alguien en la última hora (para frenar el spam). */
+export function recentFeedbackCount(steamid: string): Promise<number> {
+  return safe("recentFeedbackCount", 0, async (db) => {
+    const [{ n }] = await db<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM feedback WHERE steamid = ${steamid} AND created_at > now() - interval '1 hour'`;
+    return n;
+  });
+}
+
+export function listFeedback(): Promise<FeedbackRow[]> {
+  return safe("listFeedback", [] as FeedbackRow[], (db) =>
+    db<FeedbackRow[]>`SELECT * FROM feedback ORDER BY done, created_at DESC LIMIT 200`.then((r) => [...r]),
+  );
+}
+
+export function setFeedbackDone(id: number, done: boolean): Promise<boolean> {
+  return safe("setFeedbackDone", false, async (db) => {
+    await db`UPDATE feedback SET done = ${done} WHERE id = ${id}`;
+    return true;
+  });
+}
+
+/* ---------- Ranking ---------- */
+
+export type RankingTab = "global" | "mes" | "rarezas";
+
+export interface RankingRow {
+  steamid: string;
+  name: string;
+  avatar: string;
+  level: number;
+  prestige: number;
+  total_xp: number;
+  legendary: number;
+  completed: number;
+  unlocked: number;
+  featured: FeaturedAch[];
+  stats_updated_at: Date;
+  value: number;
+  rn: number;
+}
+
+export interface Ranking {
+  rows: RankingRow[];
+  total: number;
+}
+
+/**
+ * Ranking: los `limit` primeros y, si se indica `me`, también tu posición con dos jugadores por encima y dos por debajo.
+ * «mes» = XP ganada desde el día 1 del mes: logros conseguidos este mes (fecha de Steam) y misiones; solo salen quienes han ganado algo.
+ */
+export function getRanking(tab: RankingTab, monthStart: string, monthStartUnix: number, limit: number, me: string | null): Promise<Ranking> {
+  return safe("getRanking", { rows: [], total: 0 } as Ranking, async (db) => {
+    const rows = await db<(RankingRow & { total: number })[]>`
+      WITH base AS (
+        SELECT u.steamid, u.name, u.avatar, u.level, u.prestige, u.total_xp, u.legendary, u.completed, u.unlocked,
+               u.featured, u.stats_updated_at,
+               (
+                 -- XP de los logros conseguidos este mes (según la fecha de Steam). Mismas rarezas que lib/xp.ts.
+                 COALESCE((
+                   SELECT sum(CASE
+                     WHEN (e->>'p') IS NULL THEN 10
+                     WHEN (e->>'p')::real < 1 THEN 400
+                     WHEN (e->>'p')::real < 5 THEN 150
+                     WHEN (e->>'p')::real < 20 THEN 60
+                     WHEN (e->>'p')::real < 50 THEN 25
+                     ELSE 10 END)
+                   FROM user_games g, jsonb_array_elements(g.unlocked) e
+                   WHERE g.steamid = u.steamid AND (e->>'t')::bigint >= ${monthStartUnix}
+                 ), 0)
+                 -- más la XP de las misiones completadas este mes
+                 + COALESCE((SELECT sum(m.xp_awarded) FROM mission_days m WHERE m.steamid = u.steamid AND m.day >= ${monthStart}::date), 0)
+               )::int AS month_xp
+        FROM users u
+        WHERE NOT u.hide_in_ranking AND u.stats_updated_at IS NOT NULL
+      ),
+      scored AS (
+        SELECT *, CASE ${tab} WHEN 'mes' THEN month_xp WHEN 'rarezas' THEN legendary ELSE total_xp END AS value
+        FROM base
+      ),
+      r AS (
+        SELECT *, row_number() OVER (ORDER BY value DESC, total_xp DESC, steamid)::int AS rn, count(*) OVER ()::int AS total
+        FROM scored
+        WHERE ${tab} <> 'mes' OR value > 0
+      )
+      SELECT * FROM r
+      WHERE rn <= ${limit}
+         OR rn BETWEEN (SELECT rn FROM r WHERE steamid = ${me ?? ""}) - 2 AND (SELECT rn FROM r WHERE steamid = ${me ?? ""}) + 2
+      ORDER BY rn`;
+    return { rows: rows.map((r) => ({ ...r, value: Number(r.value) })), total: rows[0]?.total ?? 0 };
+  });
+}
+
+/** Juegos con logros que tiene al menos un usuario registrado (para el mapa del sitio). */
+export function listKnownGames(limit: number): Promise<number[]> {
+  return safe("listKnownGames", [] as number[], (db) =>
+    db<{ appid: number }[]>`
+      SELECT appid FROM user_games WHERE total > 0 GROUP BY appid ORDER BY count(*) DESC, appid LIMIT ${limit}`.then((r) => r.map((x) => x.appid)),
+  );
 }

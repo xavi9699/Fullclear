@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSessionSteamId } from "@/lib/session";
-import { getGameAchievements, getOwnedGames, getPlayer } from "@/lib/steam";
+import { getAppDetails, getGameAchievements, getOwnedGames, getPlayer } from "@/lib/steam";
+import { PublicGame } from "@/components/PublicGame";
 import { COMPLETION_BONUS, TIERS, TIER_ORDER, tierFor } from "@/lib/xp";
 import { AchievementList } from "@/components/AchievementList";
 import { SyncButton } from "@/components/SyncButton";
@@ -25,16 +26,26 @@ async function context({ params, searchParams }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { id, who } = await context(props);
-  if (!who) return { title: "Juego" };
+  if (!who) {
+    const d = await getAppDetails(id);
+    const name = d?.name ?? "Juego";
+    const description = `Lista completa de los logros de ${name} en español: cuántos jugadores tiene cada uno, su rareza y cómo seguir tu progreso hasta el 100 %.`;
+    return {
+      title: `Logros de ${name}: lista completa y rareza`,
+      description,
+      alternates: { canonical: `/juego/${id}` },
+      openGraph: { title: `Logros de ${name} · FullClear`, description, images: d?.header ? [d.header] : undefined },
+    };
+  }
   const game = (await getOwnedGames(who)).find((g) => g.appid === id);
-  return { title: game?.name ?? "Juego" };
+  return { title: game?.name ?? "Juego", robots: { index: false } };
 }
 
 export const maxDuration = 60;
 
 export default async function Juego(props: Props) {
   const { id, me, who } = await context(props);
-  if (!who) redirect("/");
+  if (!who) return <PublicGame id={id} />;
 
   const [achievements, owned, player] = await Promise.all([getGameAchievements(who, id), getOwnedGames(who), getPlayer(who)]);
   const game = owned.find((g) => g.appid === id);

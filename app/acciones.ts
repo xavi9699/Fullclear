@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionSteamId, SESSION_COOKIE } from "@/lib/session";
 import { getPlayer, tags } from "@/lib/steam";
-import { claimSync, createEvent, deleteEvent, deleteUser, ensureUser, setFeatured, setManualMarks, setPinned, setPreferences } from "@/lib/db";
+import { addFeedback, claimSync, createEvent, deleteEvent, deleteUser, ensureUser, recentFeedbackCount, setFeatured, setFeedbackDone, setManualMarks, setPinned, setPreferences, staleUserGames } from "@/lib/db";
+import { headers } from "next/headers";
 import { isAdmin } from "@/lib/admin";
 import { revalidatePath } from "next/cache";
 
@@ -24,6 +25,7 @@ export async function sincronizarJuego(appid: number): Promise<{ ok: boolean; wa
   if (wait > 0) return { ok: false, wait };
   updateTag(tags.game(me, appid));
   updateTag(tags.owned(me));
+  await staleUserGames(me, appid);
   return { ok: true };
 }
 
@@ -39,6 +41,7 @@ export async function comprobarPerfil(): Promise<{ ok: boolean; wait?: number }>
   updateTag(tags.player(me));
   updateTag(tags.owned(me));
   updateTag(tags.allGames(me));
+  await staleUserGames(me);
   return { ok: true };
 }
 
@@ -72,7 +75,13 @@ export async function comprobarMisiones(): Promise<{ ok: boolean; wait?: number 
   updateTag(tags.owned(me));
   const games = await getOwnedGames(me).catch(() => []);
   const since = Math.floor(Date.now() / 1000) - 3 * 86400;
-  for (const g of games) if ((g.rtime_last_played ?? 0) >= since) updateTag(tags.game(me, g.appid));
+  // Si sigues jugando, Steam no cambia la fecha de «última partida» hasta que cierras el juego:
+  // por eso los juegos de estos días se vuelven a leer enteros, aunque esa fecha no haya cambiado.
+  const recent = games.filter((g) => (g.rtime_last_played ?? 0) >= since);
+  for (const g of recent) {
+    updateTag(tags.game(me, g.appid));
+    await staleUserGames(me, g.appid);
+  }
   return { ok: true };
 }
 
@@ -139,5 +148,45 @@ export async function borrarEvento(id: number): Promise<{ ok: boolean }> {
   if (!isAdmin(me) || !Number.isInteger(id)) return { ok: false };
   const ok = await deleteEvent(id);
   revalidatePath("/admin/eventos");
+  return { ok };
+}
+
+/* ---------- Sugerencias y fallos ---------- */
+
+const anonFeedback = new Map<string, number[]>();
+
+/** Envía una sugerencia o un fallo. Cualquiera puede enviar; hay un límite por hora para frenar el spam. */
+export async function enviarSugerencia(
+  _prev: { ok?: boolean; error?: string } | null,
+  form: FormData,
+): Promise<{ ok?: boolean; error?: string }> {
+  if (String(form.get("website") ?? "") !== "") return { ok: true }; // campo trampa: solo lo rellenan los robots
+  const kind = String(form.get("kind") ?? "");
+  const message = String(form.get("message") ?? "").trim();
+  const page = String(form.get("page") ?? "").slice(0, 200) || null;
+  if (!["sugerencia", "fallo", "otro"].includes(kind)) return { error: "Elige el tipo de mensaje." };
+  if (message.length < 5) return { error: "Escribe un poco más, por favor." };
+  if (message.length > 2000) return { error: "El mensaje es demasiado largo (máximo 2.000 caracteres)." };
+
+  const me = await getSessionSteamId();
+  if (me) {
+    if ((await recentFeedbackCount(me)) >= 5) return { error: "Has enviado varios mensajes seguidos. Prueba dentro de un rato." };
+  } else {
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocida";
+    const times = (anonFeedback.get(ip) ?? []).filter((t) => Date.now() - t < 3600000);
+    if (times.length >= 3) return { error: "Has enviado varios mensajes seguidos. Prueba dentro de un rato." };
+    anonFeedback.set(ip, [...times, Date.now()]);
+  }
+  const ok = await addFeedback(me, kind, message, page);
+  return ok ? { ok: true } : { error: "No se ha podido enviar. Inténtalo más tarde." };
+}
+
+/** Marca una sugerencia como atendida (solo administradores). */
+export async function marcarSugerencia(id: number, done: boolean): Promise<{ ok: boolean }> {
+  const me = await getSessionSteamId();
+  if (!isAdmin(me) || !Number.isInteger(id)) return { ok: false };
+  const ok = await setFeedbackDone(id, done);
+  revalidatePath("/admin/sugerencias");
   return { ok };
 }

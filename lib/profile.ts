@@ -10,7 +10,7 @@ import {
   type PlayerSummary,
 } from "./steam";
 import { COMPLETION_BONUS, levelFromXp, tierFor, type LevelInfo, type TierKey } from "./xp";
-import { getUser, type UserRow } from "./db";
+import { getUser, getUserGames, hasDb, saveUserGames, type StoredGame, type StoredUnlock, type UserRow } from "./db";
 
 export interface GameSummary {
   appid: number;
@@ -117,47 +117,73 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   const unlocked: UnlockedRef[] = [];
   const deadline = Date.now() + TIME_BUDGET_MS;
   let incomplete = false;
+
+  // Usuarios registrados: se reutiliza el progreso guardado de los juegos que no se han jugado desde la última vez.
+  // Así, después de la primera visita, solo se pregunta a Steam por los juegos que han cambiado.
+  const useStore = hasDb() && account !== null;
+  const stored = useStore ? await getUserGames(steamid) : new Map<number, StoredGame>();
+  const toSave: Omit<StoredGame, "updated_at">[] = [];
+  const now = Date.now();
+
   const results = await pool(analysed, CONCURRENCY, async (g: OwnedGame): Promise<GameSummary | null> => {
-    if (Date.now() > deadline) {
-      incomplete = true;
-      return null;
+    const lastPlayed = g.rtime_last_played ?? 0;
+    const prev = stored.get(g.appid);
+    // La rareza de los logros cambia poco a poco: se refresca cada 7 días (1 día si el juego salió sin logros).
+    const maxAge = (prev?.total ?? 1) === 0 ? 86400000 : 7 * 86400000;
+    const fresh = prev && prev.last_played === lastPlayed && now - new Date(prev.updated_at).getTime() < maxAge;
+
+    let total: number;
+    let mineUnlocked: StoredUnlock[];
+    if (fresh) {
+      total = prev.total;
+      mineUnlocked = prev.unlocked;
+    } else {
+      if (Date.now() > deadline) {
+        incomplete = true;
+        return null;
+      }
+      const [mine, percents] = await Promise.all([getPlayerAchievements(steamid, g.appid), getGlobalPercents(g.appid)]);
+      total = mine?.length ?? 0;
+      mineUnlocked = (mine ?? [])
+        .filter((a) => a.achieved === 1)
+        .map((a) => ({ a: a.apiname, n: a.name || a.apiname, t: a.unlocktime, p: percents[a.apiname] ?? null }));
+      if (useStore) toSave.push({ appid: g.appid, last_played: lastPlayed, total, unlocked: mineUnlocked });
     }
-    const [mine, percents] = await Promise.all([getPlayerAchievements(steamid, g.appid), getGlobalPercents(g.appid)]);
-    if (!mine || mine.length === 0) return null;
-    let got = 0;
+    if (total === 0) return null;
+
     let xp = 0;
-    for (const a of mine) {
-      if (a.achieved !== 1) continue;
-      got++;
-      const percent = percents[a.apiname] ?? null;
-      const tier = tierFor(percent);
+    for (const a of mineUnlocked) {
+      const tier = tierFor(a.p);
       xp += tier.xp;
       byTier[tier.key]++;
       unlocked.push({
         appid: g.appid,
         gameName: g.name,
-        apiname: a.apiname,
-        name: a.name || a.apiname,
-        description: a.description || "",
-        percent,
-        unlocktime: a.unlocktime,
+        apiname: a.a,
+        name: a.n,
+        description: "",
+        percent: a.p,
+        unlocktime: a.t,
         xp: tier.xp,
       });
     }
-    const completed = got === mine.length;
+    const got = mineUnlocked.length;
+    const completed = got === total;
     if (completed) xp = Math.round(xp * (1 + COMPLETION_BONUS));
     return {
       appid: g.appid,
       name: g.name,
       playtimeMinutes: g.playtime_forever,
-      lastPlayed: g.rtime_last_played ?? 0,
-      total: mine.length,
+      lastPlayed,
+      total,
       unlocked: got,
-      pct: Math.floor((got / mine.length) * 100),
+      pct: Math.floor((got / total) * 100),
       xp,
       completed,
     };
   });
+
+  if (toSave.length > 0) await saveUserGames(steamid, toSave);
 
   const games = results.filter((g): g is GameSummary => g !== null);
   const achievementXp = games.reduce((s, g) => s + g.xp, 0);

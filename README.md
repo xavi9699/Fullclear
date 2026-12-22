@@ -1,4 +1,4 @@
-# FullClear v0.2
+# FullClear v0.3
 
 Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con prestigio y perfil público con vitrina.
 
@@ -12,6 +12,14 @@ Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con 
 - **Perfil público**: nivel, estadísticas, los 6 logros más raros y la vitrina de juegos.
 - Textos de Steam en **español de España** cuando el juego los tiene traducidos; si no, en inglés.
 - **Modo demo**: si no hay clave de Steam configurada, la web funciona con datos de ejemplo.
+
+### Novedades de la v0.3
+
+- **Progreso por juego en la base de datos** (tabla `user_games`): tras la primera visita, solo se pide a Steam lo que ha cambiado (juegos jugados desde la última vez). La rareza se refresca cada 7 días. Protege el límite de 100.000 consultas diarias y acelera mucho la carga.
+- **Ranking** (`/ranking`): pestañas «Este mes» (logros conseguidos este mes según Steam + misiones del mes), «Global» (XP total) y «Cazadores de rarezas» (legendarios). Podio, top 20, tu posición y quién va justo delante. Respeta la opción de no aparecer.
+- **Páginas públicas por juego** (`/juego/<appid>` sin sesión): todos los logros en español con rareza y XP, pensadas para buscadores. Con `sitemap.xml` y `robots.txt`.
+- **Sugerencias y fallos**: formulario en el pie de página y bandeja para el administrador en `/admin/sugerencias`.
+- **Vercel Web Analytics** (sin cookies). Hay que activarlo en el panel de Vercel: pestaña **Analytics › Enable**.
 
 ### Novedades de la v0.2
 

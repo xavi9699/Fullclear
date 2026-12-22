@@ -130,7 +130,8 @@ export function demoOwnedGames(): OwnedGame[] {
     appid: g.appid,
     name: g.name,
     playtime_forever: g.playtimeHours * 60,
-    rtime_last_played: NOW() - g.lastPlayedDaysAgo * 86400 - 3600,
+    // Redondeado a la hora, para que no cambie en cada visita (igual que en Steam, solo cambia al jugar).
+    rtime_last_played: Math.floor(NOW() / 3600) * 3600 - g.lastPlayedDaysAgo * 86400 - 3600,
     has_community_visible_stats: true,
   }));
 }

@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacidad y aviso legal" };
 // Datos del responsable.
 const RESPONSABLE = "Xavier Broncano Alcaraz";
 const CONTACTO = "xavierbvalladolid@gmail.com";
-const ACTUALIZADO = "21 de diciembre de 2026";
+const ACTUALIZADO = "22 de diciembre de 2026";
 
 export default function Privacidad() {
   return (
@@ -63,13 +63,13 @@ export default function Privacidad() {
           <li>Tus misiones diarias, cuáles has completado, la XP que te han dado y tu racha.</li>
           <li>Los logros que marcas a mano, tus logros destacados y los juegos que fijas en tu vitrina.</li>
           <li>Tus preferencias: aparecer o no en el ranking y la lluvia de logros.</li>
+          <li>Tu progreso en cada juego (logros conseguidos y su fecha), para no tener que pedírselo a Steam en cada visita.</li>
           <li>Las fechas de alta y de tu último inicio de sesión.</li>
         </ul>
         <p>
           Los guardamos mientras tengas cuenta. Puedes borrarlo todo en cualquier momento desde <b>Ajustes</b>, con el enlace
-          «Borrar mis datos de FullClear». No guardamos tu lista completa de juegos ni tu historial de logros: eso se
-          consulta a Steam cada vez. De esas consultas solo se conservan copias temporales para no repetirlas: 5 minutos
-          para tus logros, 10 minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
+          «Borrar mis datos de FullClear». Del resto de consultas a Steam solo se conservan copias temporales para no repetirlas: 5 minutos para tus logros,
+          10 minutos para tu lista de juegos y hasta 24 horas para los datos generales de cada juego.
         </p>
         <p>
           De los perfiles que alguien consulta sin haberse registrado en FullClear no guardamos nada, salvo esas copias
@@ -88,6 +88,18 @@ export default function Privacidad() {
           </li>
         </ul>
         <p>No usamos cookies de análisis, publicidad ni seguimiento.</p>
+
+        <h2>Estadísticas de visitas</h2>
+        <p>
+          Usamos <b>Vercel Web Analytics</b> para saber cuántas personas visitan la web, qué páginas ven y desde dónde llegan
+          (por ejemplo, desde Google o desde Discord). No usa cookies ni guarda datos que te identifiquen: solo cifras agregadas.
+        </p>
+
+        <h2>Sugerencias</h2>
+        <p>
+          Si nos envías una sugerencia o un aviso de fallo, guardamos el mensaje, la página desde la que lo enviaste y, si has
+          iniciado sesión, tu SteamID, para poder revisarlo. Si quieres que lo borremos, escríbenos.
+        </p>
 
         <h2>Quién más interviene</h2>
         <ul>
