@@ -6,11 +6,13 @@ import {
   getPlayer,
   getPlayerAchievements,
   getSchema,
+  isDemo,
   type OwnedGame,
   type PlayerSummary,
 } from "./steam";
 import { COMPLETION_BONUS, levelFromXp, tierFor, type LevelInfo, type TierKey } from "./xp";
 import { getUser, getUserGames, hasDb, saveUserGames, type StoredGame, type StoredUnlock, type UserRow } from "./db";
+import { fetchCap, recordSteamUsage, steamUsage, type BudgetLevel } from "./budget";
 
 export interface GameSummary {
   appid: number;
@@ -62,6 +64,12 @@ export interface Profile {
   incomplete: boolean;
   /** Cuenta de FullClear (si el jugador se ha registrado y hay base de datos). */
   account: UserRow | null;
+  /** Juegos que aún no se han podido analizar nunca (se irán analizando en las siguientes visitas). */
+  pending: number;
+  /** Juegos que se quieren analizar en total (los candidatos, hasta el máximo). */
+  target: number;
+  /** Estado del presupuesto diario de consultas a Steam. */
+  budget: BudgetLevel;
 }
 
 /** Máximo de juegos que se analizan por perfil (los más jugados primero). */
@@ -99,6 +107,9 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     truncated: false,
     incomplete: false,
     account,
+    pending: 0,
+    target: 0,
+    budget: "ok",
   };
   if (player.communityvisibilitystate !== 3) return empty;
 
@@ -124,24 +135,53 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
   const stored = useStore ? await getUserGames(steamid) : new Map<number, StoredGame>();
   const toSave: Omit<StoredGame, "updated_at">[] = [];
   const now = Date.now();
+  const nowSec = Math.floor(now / 1000);
+
+  // Qué juegos hay que pedir a Steam, y en qué orden (por si el presupuesto no da para todos):
+  // 0) los que ha jugado desde la última vez o en las últimas dos semanas (son los que importan para las misiones),
+  // 1) los que nunca se han analizado, de más a menos jugados, y 2) los que solo están algo anticuados.
+  const isFresh = (g: OwnedGame, prev: StoredGame | undefined): boolean => {
+    if (!prev || prev.last_played !== (g.rtime_last_played ?? 0)) return false;
+    // La rareza de los logros cambia poco a poco: se refresca cada 7 días (1 día si el juego salió sin logros).
+    const maxAge = prev.total === 0 ? 86400000 : 7 * 86400000;
+    return now - new Date(prev.updated_at).getTime() < maxAge;
+  };
+  const need = analysed
+    .map((g, i) => {
+      const prev = stored.get(g.appid);
+      if (isFresh(g, prev)) return null;
+      const recent = nowSec - (g.rtime_last_played ?? 0) < 14 * 86400;
+      const prio = (prev && prev.last_played !== (g.rtime_last_played ?? 0)) || (!prev && recent) ? 0 : !prev ? 1 : 2;
+      return { appid: g.appid, prio, i, hasPrev: Boolean(prev) };
+    })
+    .filter((x): x is { appid: number; prio: number; i: number; hasPrev: boolean } => x !== null)
+    .sort((a, b) => a.prio - b.prio || a.i - b.i);
+
+  const usage = need.length > 0 ? await steamUsage() : null;
+  const cap = usage ? fetchCap(usage.level, useStore) : 0;
+  const toFetch = new Set(need.slice(0, cap).map((x) => x.appid));
+  let fetched = 0;
 
   const results = await pool(analysed, CONCURRENCY, async (g: OwnedGame): Promise<GameSummary | null> => {
     const lastPlayed = g.rtime_last_played ?? 0;
     const prev = stored.get(g.appid);
-    // La rareza de los logros cambia poco a poco: se refresca cada 7 días (1 día si el juego salió sin logros).
-    const maxAge = (prev?.total ?? 1) === 0 ? 86400000 : 7 * 86400000;
-    const fresh = prev && prev.last_played === lastPlayed && now - new Date(prev.updated_at).getTime() < maxAge;
 
     let total: number;
     let mineUnlocked: StoredUnlock[];
-    if (fresh) {
+    // Si no toca pedirlo a Steam (o ya no hay tiempo), se usa lo guardado aunque esté algo anticuado.
+    const useSaved = prev && (!toFetch.has(g.appid) || Date.now() > deadline);
+    if (useSaved) {
+      if (toFetch.has(g.appid)) incomplete = true;
       total = prev.total;
       mineUnlocked = prev.unlocked;
+    } else if (!toFetch.has(g.appid)) {
+      return null; // aún sin analizar: se hará en otra visita
     } else {
       if (Date.now() > deadline) {
         incomplete = true;
         return null;
       }
+      fetched++;
       const [mine, percents] = await Promise.all([getPlayerAchievements(steamid, g.appid), getGlobalPercents(g.appid)]);
       total = mine?.length ?? 0;
       mineUnlocked = (mine ?? [])
@@ -183,6 +223,15 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     };
   });
 
+  // Juegos que siguen sin analizar nunca (ni guardados ni pedidos en esta visita).
+  const savedNow = new Set(toSave.map((t) => t.appid));
+  const pending = useStore
+    ? need.filter((x) => !x.hasPrev && !savedNow.has(x.appid)).length
+    : need.filter((x) => !toFetch.has(x.appid)).length;
+
+  // Cada juego pedido son unas 1,25 consultas: la del jugador y, a veces, la de rarezas (que se comparte entre jugadores).
+  if (fetched > 0 && (!isDemo() || process.env.STEAM_COUNT_DEMO)) await recordSteamUsage(Math.ceil(fetched * 1.25));
+
   if (toSave.length > 0) await saveUserGames(steamid, toSave);
 
   const games = results.filter((g): g is GameSummary => g !== null);
@@ -213,6 +262,9 @@ export async function getProfile(steamid: string): Promise<Profile | null> {
     truncated,
     incomplete,
     account,
+    pending,
+    target: analysed.length,
+    budget: usage?.level ?? "ok",
   };
 }
 

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { getSessionSteamId } from "@/lib/session";
 import { getPlayer, isDemo } from "@/lib/steam";
+import { DISCORD_URL } from "@/lib/site";
+import { DiscordIcon } from "./DiscordIcon";
 
 export async function Header() {
   const me = await getSessionSteamId();
@@ -33,6 +35,9 @@ export async function Header() {
             )}
           </nav>
           <div className="header-right">
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="btn btn-icon" aria-label="Discord de FullClear" title="Únete a nuestro Discord">
+              <DiscordIcon />
+            </a>
             {me ? (
               <>
                 <Link href={`/u/${me}`} aria-label="Tu perfil">

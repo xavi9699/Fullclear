@@ -88,7 +88,15 @@ export default function ComoFunciona() {
         <h2>Requisito: perfil público</h2>
         <p>
           Para que FullClear pueda leer tus logros, en Steam ve a <b>Perfil › Editar perfil › Configuración de privacidad</b> y pon
-          en Público «Mi perfil» y «Detalles de juego». Más información en <Link href="/privacidad">Privacidad</Link>.
+          en Público «Mi perfil» y «Detalles de juego». Tienes una <Link href="/perfil-privado">guía paso a paso</Link>, y más
+          información en <Link href="/privacidad">Privacidad</Link>.
+        </p>
+
+        <h2>La primera vez que entras</h2>
+        <p>
+          Si tienes muchos juegos, FullClear analiza tu biblioteca por tandas: primero los que has jugado hace poco y los más jugados.
+          Verás una barra de progreso y tu nivel irá subiendo solo mientras tengas la página abierta. Después, en cada visita solo
+          se vuelven a leer los juegos que has jugado.
         </p>
       </article>
     </main>

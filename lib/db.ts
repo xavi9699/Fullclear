@@ -142,6 +142,12 @@ async function ensureSchema(): Promise<void> {
           added_at   timestamptz NOT NULL DEFAULT now(),
           PRIMARY KEY (steamid, appid)
         )`;
+      // v0.4: consultas a la API de Steam por día (para no pasar del límite diario de Valve)
+      await db`
+        CREATE TABLE IF NOT EXISTS steam_usage (
+          day    date PRIMARY KEY,
+          calls  integer NOT NULL DEFAULT 0
+        )`;
     })().catch((e) => {
       schemaReady = null; // se reintentará en la siguiente petición
       throw e;
@@ -694,4 +700,25 @@ export function listKnownGames(limit: number): Promise<number[]> {
     db<{ appid: number }[]>`
       SELECT appid FROM user_games WHERE total > 0 GROUP BY appid ORDER BY count(*) DESC, appid LIMIT ${limit}`.then((r) => r.map((x) => x.appid)),
   );
+}
+
+/* ---------- Consumo de la API de Steam ---------- */
+
+/** Consultas a Steam gastadas en un día (estimación). */
+export function getSteamUsage(day: string): Promise<number> {
+  return safe("getSteamUsage", 0, async (db) => {
+    const rows = await db<{ calls: number }[]>`SELECT calls FROM steam_usage WHERE day = ${day}`;
+    return rows[0]?.calls ?? 0;
+  });
+}
+
+/** Suma consultas al contador del día y devuelve el total actualizado (o null si no hay base de datos). */
+export function addSteamUsage(day: string, calls: number): Promise<number | null> {
+  return safe("addSteamUsage", null, async (db) => {
+    const rows = await db<{ calls: number }[]>`
+      INSERT INTO steam_usage (day, calls) VALUES (${day}, ${calls})
+      ON CONFLICT (day) DO UPDATE SET calls = steam_usage.calls + EXCLUDED.calls
+      RETURNING calls`;
+    return rows[0]?.calls ?? null;
+  });
 }

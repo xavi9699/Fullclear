@@ -38,7 +38,8 @@ export async function snapshotFromProfile(p: Profile): Promise<StatsSnapshot> {
  * `extraMissionXp`: XP de misiones concedida en esta misma visita (aún no estaba en el perfil).
  */
 export async function recordStats(p: Profile, isOwner: boolean, extraMissionXp = 0): Promise<void> {
-  if (p.isPrivate || p.incomplete || p.games.length === 0) return;
+  // Si aún quedan juegos por analizar, se espera a tenerlos todos (si no, la XP del día y el ranking saldrían mal).
+  if (p.isPrivate || p.incomplete || p.pending > 0 || p.games.length === 0) return;
   const snap = await snapshotFromProfile(p);
   if (extraMissionXp > 0) {
     const lvl = levelFromXp(snap.totalXp + extraMissionXp);

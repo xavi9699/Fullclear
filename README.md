@@ -1,4 +1,4 @@
-# FullClear v0.3
+# FullClear v0.4
 
 Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con prestigio y perfil público con vitrina.
 
@@ -12,6 +12,19 @@ Portal de logros de Steam: progreso por juego, XP según la rareza, niveles con 
 - **Perfil público**: nivel, estadísticas, los 6 logros más raros y la vitrina de juegos.
 - Textos de Steam en **español de España** cuando el juego los tiene traducidos; si no, en inglés.
 - **Modo demo**: si no hay clave de Steam configurada, la web funciona con datos de ejemplo.
+
+### Novedades de la v0.4 (preparación del lanzamiento)
+
+- **Protección del límite diario de Steam**: se lleva la cuenta de las consultas gastadas cada día (tabla `steam_usage`).
+  Según lo gastado, cada visita analiza como mucho 80, 25 o 0 juegos nuevos. Si se llega al tope, la web sigue
+  funcionando con los datos guardados y muestra un aviso amable en vez de un error. Se puede ajustar con
+  `STEAM_DAILY_BUDGET` (por defecto 80000). El consumo del día aparece en `/api/diagnostico`.
+- **Carga progresiva de la biblioteca**: la primera vez se analizan primero los juegos jugados hace poco y los más
+  jugados. Una barra de progreso va completando el resto sola mientras la página esté abierta.
+- **Guía para el perfil privado**: pasos ilustrados con enlace directo a la privacidad de Steam y botón de comprobar.
+  También está como página pública en `/perfil-privado`.
+- **Enlaces al Discord**: en la cabecera, el pie, la portada y el inicio. La invitación se puede cambiar con
+  `NEXT_PUBLIC_DISCORD_URL`.
 
 ### Novedades de la v0.3
 

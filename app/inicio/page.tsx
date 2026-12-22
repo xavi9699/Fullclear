@@ -15,6 +15,8 @@ import { AchIcon, Cover, TierChip, Track } from "@/components/ui";
 import { LevelCard } from "@/components/LevelCard";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
+import { ProfileNotices } from "@/components/ProfileNotices";
+import { DiscordCard } from "@/components/DiscordCard";
 import { ago, pct1 } from "@/lib/format";
 
 export const metadata = { title: "Inicio" };
@@ -84,13 +86,11 @@ export default async function Inicio() {
       {upcoming && <EventBanner event={upcoming} upcoming />}
       {missions && <MissionsCard view={missions} />}
 
-      {profile.incomplete && (
-        <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
-      )}
+      <ProfileNotices profile={profile} own={true} />
 
       {profile.isPrivate ? (
         <PrivateNotice name={player.personaname} own={true} />
-      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+      ) : profile.games.length === 0 && profile.pending > 0 ? null : profile.games.length === 0 && profile.ownedCount > 0 ? (
         <EmptyNotice owned={profile.ownedCount} own={true} />
       ) : (
         <>
@@ -154,6 +154,8 @@ export default async function Inicio() {
           </section>
         </>
       )}
+
+      <DiscordCard compact />
     </main>
   );
 }

@@ -14,6 +14,7 @@ import { AchIcon, TierChip } from "@/components/ui";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
+import { ProfileNotices } from "@/components/ProfileNotices";
 import { ShareProfile } from "@/components/ShareProfile";
 import { getPinned, hasDb } from "@/lib/db";
 
@@ -88,12 +89,10 @@ export default async function Perfil({ params }: Props) {
       </section>
 
       <main className="page container">
-        {profile.incomplete && (
-          <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
-        )}
+        <ProfileNotices profile={profile} own={isMe} />
         {profile.isPrivate ? (
           <PrivateNotice name={player.personaname} own={isMe} />
-      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+      ) : profile.games.length === 0 && profile.pending > 0 ? null : profile.games.length === 0 && profile.ownedCount > 0 ? (
         <EmptyNotice owned={profile.ownedCount} own={isMe} />
         ) : (
           <>

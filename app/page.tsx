@@ -5,6 +5,7 @@ import { countUsers, getActiveEvent, getUpcomingEvent } from "@/lib/db";
 import { madridDay } from "@/lib/time";
 import { eventDates, eventEnds, fmtMult } from "@/lib/events";
 import { num } from "@/lib/format";
+import { DiscordCard } from "@/components/DiscordCard";
 
 export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string; borrado?: string }> }) {
   if (await getSessionSteamId()) redirect("/inicio");
@@ -71,6 +72,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <div className="card"><h3 style={{ fontSize: 17 }}>XP por rareza</h3><p className="muted" style={{ fontSize: 14, marginTop: 8 }}>De 10 XP un logro común a 400 XP uno legendario, que tiene menos del 1 % de jugadores.</p></div>
         <div className="card"><h3 style={{ fontSize: 17 }}>Niveles y prestigio</h3><p className="muted" style={{ fontSize: 14, marginTop: 8 }}>Llega al nivel 100 y sube de prestigio. Cada juego al 100 % suma un 25 % extra.</p></div>
       </section>
+
+      <DiscordCard />
     </main>
   );
 }

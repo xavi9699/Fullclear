@@ -7,6 +7,7 @@ import { SteamUnavailableError } from "@/lib/steam";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PrivateNotice } from "@/components/PrivateNotice";
 import { EmptyNotice } from "@/components/EmptyNotice";
+import { ProfileNotices } from "@/components/ProfileNotices";
 
 export const metadata = { title: "Biblioteca" };
 export const maxDuration = 60;
@@ -25,12 +26,10 @@ export default async function Biblioteca() {
         <h1 style={{ fontSize: 34 }}>Biblioteca</h1>
         <span className="muted" style={{ fontSize: 14 }}>{profile.games.length} juegos con logros</span>
       </div>
-      {profile.incomplete && (
-        <p className="notice" role="status">Steam va lento ahora mismo y algunos juegos no se han podido leer. Recarga la página en un momento para completar los datos.</p>
-      )}
+      <ProfileNotices profile={profile} own={true} />
       {profile.isPrivate ? (
         <PrivateNotice name={profile.player.personaname} own={true} />
-      ) : profile.games.length === 0 && profile.ownedCount > 0 ? (
+      ) : profile.games.length === 0 && profile.pending > 0 ? null : profile.games.length === 0 && profile.ownedCount > 0 ? (
         <EmptyNotice owned={profile.ownedCount} own={true} />
       ) : (
         <LibraryGrid games={profile.games} />

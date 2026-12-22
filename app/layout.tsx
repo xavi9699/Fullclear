@@ -6,6 +6,7 @@ import { AchievementRain, RainToggle } from "@/components/AchievementRain";
 import { FeedbackButton } from "@/components/FeedbackButton";
 import { getSessionSteamId } from "@/lib/session";
 import { getUser } from "@/lib/db";
+import { DISCORD_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000"),
@@ -36,9 +37,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
           <footer className="site-footer">
             <div className="container">
-              <span>FullClear v0.3 · No está afiliado a Valve ni a Steam.</span>
+              <span>FullClear v0.4 · No está afiliado a Valve ni a Steam.</span>
               <span style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
                 <FeedbackButton />
+                <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
                 <a href="/como-funciona">Cómo funciona</a>
                 <a href="/privacidad">Privacidad y aviso legal</a>
                 <RainToggle accountPref={rainPref} loggedIn={Boolean(me)} />

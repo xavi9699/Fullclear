@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { getSessionSteamId } from "@/lib/session";
 import { isDemo, steamStatus, STEAM_LANG } from "@/lib/steam";
 import { countUsers, getUser, getUserGames, hasDb } from "@/lib/db";
+import { steamUsage } from "@/lib/budget";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ export async function GET() {
       juegosGuardados: hasDb() ? (await getUserGames(me)).size : null,
     },
   };
+  const usage = await steamUsage();
+  out.consultasSteamHoy = { usadas: usage.used, presupuesto: usage.budget, estado: usage.level };
   if (isDemo()) return NextResponse.json(out);
 
   const summary = await steamStatus("/ISteamUser/GetPlayerSummaries/v2/", { steamids: me });
